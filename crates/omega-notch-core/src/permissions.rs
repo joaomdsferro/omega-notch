@@ -125,7 +125,9 @@ fn offered_rule(suggestions: &[Value]) -> Option<(Value, String)> {
         }
         let scope = match offer.get("destination")?.as_str()? {
             "session" => "in this session",
-            "localSettings" | "projectSettings" => "in this project",
+            "localSettings" => "in this project",
+            // Kept in the repository, so it reaches whoever else uses it.
+            "projectSettings" => "in this project, for everyone who works on it",
             "userSettings" => "in every project",
             _ => return None,
         };
@@ -552,6 +554,12 @@ mod tests {
             offered_rule(&[any]).unwrap().1,
             "any WebSearch in this session"
         );
+        let mut shared = rule.clone();
+        shared["destination"] = json!("projectSettings");
+        assert!(offered_rule(&[shared])
+            .unwrap()
+            .1
+            .ends_with("for everyone who works on it"));
         let mut long = rule.clone();
         long["rules"][0]["ruleContent"] = json!("x".repeat(RULE_MAX));
         assert!(offered_rule(&[long]).is_none());
