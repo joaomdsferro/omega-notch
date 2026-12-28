@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(target_os = "macos")]
+use std::time::Instant;
 
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
 use super::profiles::Profile;
@@ -32,6 +34,7 @@ const BACKOFF_MAX: Duration = Duration::from_secs(1800);
 const QUIET_FOR: Duration = Duration::from_secs(900);
 
 const RATE_LIMITED: &str = "Claude usage rate-limited — try again shortly";
+const RATE_LIMITED_STALE: &str = "Claude usage rate-limited — showing the last reading";
 
 #[derive(Default)]
 struct Throttle {
@@ -39,8 +42,39 @@ struct Throttle {
     /// nor has nothing to show when that first request is refused.
     last_ok: Option<UsageReading>,
     loaded: bool,
-    blocked_until: Option<Instant>,
-    backoff: Option<Duration>,
+    /// Kept on disk too, so a restart does not cut the pause short.
+    pause: Option<Pause>,
+}
+
+/// The wait after a refused request. Wall-clock time, so it outlives the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+struct Pause {
+    until: DateTime<Utc>,
+    /// The step the next refusal doubles.
+    backoff_secs: u64,
+}
+
+impl Pause {
+    /// The pause after one more refusal at `now`.
+    fn after(previous: Option<Pause>, retry_after: Option<Duration>, now: DateTime<Utc>) -> Self {
+        let backoff = previous
+            // Refusals long past say nothing about this one.
+            .filter(|p| p.until + BACKOFF_MAX > now)
+            .map_or(BACKOFF_START, |p| {
+                Duration::from_secs(p.backoff_secs.saturating_mul(2))
+                    .clamp(BACKOFF_START, BACKOFF_MAX)
+            });
+        let wait = retry_after.map_or(backoff, |r| r.clamp(MIN_INTERVAL, BACKOFF_MAX));
+        Self {
+            until: now + wait,
+            backoff_secs: backoff.as_secs(),
+        }
+    }
+
+    /// An end further off than any pause lasts means the clock went back.
+    fn active(&self, now: DateTime<Utc>) -> bool {
+        now < self.until && self.until <= now + BACKOFF_MAX
+    }
 }
 
 /// One per account: the last reading, backoff and rate limit of a profile say
@@ -56,18 +90,25 @@ fn saved_path(profile: &Profile) -> PathBuf {
     paths::app_data_dir().join(name)
 }
 
-fn load_saved(profile: &Profile) -> Option<UsageReading> {
-    let raw = std::fs::read_to_string(saved_path(profile)).ok()?;
+fn pause_path(profile: &Profile) -> PathBuf {
+    let name = match &profile.slug {
+        Some(slug) => format!("claude-pause-{slug}.json"),
+        None => "claude-pause.json".to_string(),
+    };
+    paths::app_data_dir().join(name)
+}
+
+fn load<T: DeserializeOwned>(path: &Path) -> Option<T> {
+    let raw = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw).ok()
 }
 
 /// Written to a temporary file, then moved over the old one.
-fn save(profile: &Profile, reading: &UsageReading) -> anyhow::Result<()> {
+fn save<T: Serialize>(path: &Path, value: &T) -> anyhow::Result<()> {
     paths::create_private_dir(&paths::app_data_dir())?;
-    let path = saved_path(profile);
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(reading)?)?;
-    std::fs::rename(&tmp, &path)?;
+    std::fs::write(&tmp, serde_json::to_vec(value)?)?;
+    std::fs::rename(&tmp, path)?;
     Ok(())
 }
 
@@ -92,7 +133,19 @@ impl Throttle {
     }
 
     fn rate_limited(&self) -> Result<UsageReading, ProviderError> {
-        self.reusable(QUIET_FOR)
+        if let Some(reading) = self.reusable(QUIET_FOR) {
+            return Ok(reading);
+        }
+        // Too old to pass for current, but it still beats an empty ring: the
+        // UI shows it as stale, with its age.
+        self.last_ok
+            .as_ref()
+            .filter(|reading| reading.fetched_at <= Utc::now())
+            .map(|reading| UsageReading {
+                status: ReadingStatus::Stale,
+                message: Some(RATE_LIMITED_STALE.into()),
+                ..reading.clone()
+            })
             .ok_or_else(|| ProviderError::Message(RATE_LIMITED.into()))
     }
 }
@@ -120,12 +173,13 @@ impl ClaudeCodeProvider {
                 .or_default();
             if !throttle.loaded {
                 throttle.loaded = true;
-                throttle.last_ok = load_saved(profile);
+                throttle.last_ok = load(&saved_path(profile));
+                throttle.pause = load(&pause_path(profile));
             }
             if let Some(reading) = throttle.reusable(MIN_INTERVAL) {
                 return Ok(reading);
             }
-            if throttle.blocked_until.is_some_and(|t| Instant::now() < t) {
+            if throttle.pause.is_some_and(|p| p.active(Utc::now())) {
                 return throttle.rate_limited();
             }
         }
@@ -139,21 +193,21 @@ impl ClaudeCodeProvider {
             .or_default();
         match result {
             Ok(reading) => {
-                if let Err(err) = save(profile, &reading) {
+                if let Err(err) = save(&saved_path(profile), &reading) {
                     tracing::warn!(error = %err, "could not save the Claude usage reading");
                 }
                 throttle.last_ok = Some(reading.clone());
-                throttle.blocked_until = None;
-                throttle.backoff = None;
+                if throttle.pause.take().is_some() {
+                    let _ = std::fs::remove_file(pause_path(profile));
+                }
                 Ok(reading)
             }
             Err(Failure::RateLimited(retry_after)) => {
-                let doubled = throttle
-                    .backoff
-                    .map_or(BACKOFF_START, |b| (b * 2).min(BACKOFF_MAX));
-                throttle.backoff = Some(doubled);
-                let pause = retry_after.map_or(doubled, |r| r.clamp(MIN_INTERVAL, BACKOFF_MAX));
-                throttle.blocked_until = Some(Instant::now() + pause);
+                let pause = Pause::after(throttle.pause, retry_after, Utc::now());
+                if let Err(err) = save(&pause_path(profile), &pause) {
+                    tracing::warn!(error = %err, "could not save the Claude usage pause");
+                }
+                throttle.pause = Some(pause);
                 throttle.rate_limited()
             }
             Err(Failure::Other(err)) => Err(err),
@@ -424,4 +478,77 @@ fn parse_rfc3339(s: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(s)
         .ok()
         .map(|dt| dt.with_timezone(&Utc))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn throttle_with_reading_aged(age: Duration) -> Throttle {
+        let mut reading = parse_usage(
+            serde_json::json!({ "five_hour": { "utilization": 42.0 } }),
+            &ProviderId::ClaudeCode,
+            "Claude Code",
+        );
+        reading.fetched_at = Utc::now() - age;
+        Throttle {
+            last_ok: Some(reading),
+            ..Throttle::default()
+        }
+    }
+
+    #[test]
+    fn a_refusal_shows_a_recent_reading_as_current() {
+        let throttle = throttle_with_reading_aged(Duration::from_secs(300));
+        assert_eq!(throttle.rate_limited().unwrap().status, ReadingStatus::Ok);
+    }
+
+    #[test]
+    fn a_refusal_shows_an_old_reading_as_stale_with_its_own_time() {
+        let throttle = throttle_with_reading_aged(Duration::from_secs(4 * 86400));
+        let shown = throttle.rate_limited().unwrap();
+        assert_eq!(shown.status, ReadingStatus::Stale);
+        assert_eq!(shown.windows[0].used_pct, 42.0);
+        assert_eq!(shown.fetched_at, throttle.last_ok.unwrap().fetched_at);
+        assert_eq!(shown.message.as_deref(), Some(RATE_LIMITED_STALE));
+    }
+
+    #[test]
+    fn a_refusal_with_nothing_to_show_is_an_error() {
+        assert!(Throttle::default().rate_limited().is_err());
+    }
+
+    #[test]
+    fn a_pause_survives_a_restart_and_keeps_doubling() {
+        let now = Utc::now();
+        let first = Pause::after(None, None, now);
+        assert_eq!(first.until, now + BACKOFF_START);
+
+        let raw = serde_json::to_string(&first).unwrap();
+        let restored: Pause = serde_json::from_str(&raw).unwrap();
+        assert!(restored.active(now + Duration::from_secs(60)));
+        assert!(!restored.active(first.until));
+
+        let second = Pause::after(Some(restored), None, first.until);
+        assert_eq!(second.until, first.until + BACKOFF_START * 2);
+    }
+
+    #[test]
+    fn a_pause_starts_over_after_a_long_gap_and_ignores_a_clock_set_back() {
+        let now = Utc::now();
+        let old = Pause {
+            until: now - Duration::from_secs(86400),
+            backoff_secs: BACKOFF_MAX.as_secs(),
+        };
+        assert_eq!(
+            Pause::after(Some(old), None, now).until,
+            now + BACKOFF_START
+        );
+
+        let far = Pause {
+            until: now + Duration::from_secs(86400),
+            backoff_secs: 120,
+        };
+        assert!(!far.active(now));
+    }
 }

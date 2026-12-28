@@ -32,7 +32,11 @@ Column {
             id: reset
             anchors.right: parent.right
             anchors.baseline: name.baseline
-            text: root.window ? Theme.resetsIn(root.window.resets_at, root.now) : ""
+            // An old reading's window may have reset since: its number is history.
+            text: !root.window ? ""
+                : root.stale && root.window.resets_at && new Date(root.window.resets_at).getTime() <= root.now
+                    ? "Has reset since"
+                    : Theme.resetsIn(root.window.resets_at, root.now)
             color: Theme.textSecondary
             font.pixelSize: 11.5 * root.scale_
         }
