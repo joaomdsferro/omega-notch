@@ -27,6 +27,16 @@ Item {
                                     && (status === "ok" || status === "stale")
     readonly property var windows: hasData ? reading.windows : []
     readonly property bool dual: windows.length >= 2
+    // A reading too old to pass for current gives its age ("4d ago") in place
+    // of the numbers; the gauge and the card still show them.
+    property real now: Date.now()
+    readonly property string age: {
+        if (!hasData || status !== "stale") return ""
+        const at = new Date(reading.fetched_at).getTime()
+        if (isNaN(at) || now - at < 15 * 60000) return ""
+        const a = Theme.ago(reading.fetched_at, now)
+        return a + (/^\d+[mhd]$/.test(a) ? " ago" : "")
+    }
     // Ring shows the tightest window (the one that will stop you first).
     readonly property int tightest: {
         let best = 0
@@ -74,14 +84,15 @@ Item {
         if (!hasData)
             return (reading ? reading.display_name : "Provider")
                    + (status === "error" ? ", error" : ", no data")
+        const updated = age.length > 0 ? ", updated " + age : ""
         if (dual) {
             return (reading.display_name || "")
                    + ", " + shortTag(windows[0].label) + " "
                    + Math.round(sessionPct) + " percent"
                    + ", " + shortTag(windows[1].label) + " "
-                   + Math.round(weeklyPct) + " percent"
+                   + Math.round(weeklyPct) + " percent" + updated
         }
-        return (reading.display_name || "") + ", " + Math.round(pct) + " percent used"
+        return (reading.display_name || "") + ", " + Math.round(pct) + " percent used" + updated
     }
 
     implicitWidth: Math.max(ringSize, labelSlot.implicitWidth)
@@ -286,7 +297,7 @@ Item {
         // Dual: tagged chip so session vs weekly stay obvious ("5h 0 · wk 97").
         Rectangle {
             id: dualChip
-            visible: root.dual && root.hasData
+            visible: root.dual && root.age.length === 0
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: chipRow.implicitWidth + Theme.px(10 * root.scale_)
             implicitHeight: Theme.px(16 * root.scale_)
@@ -303,7 +314,7 @@ Item {
                 spacing: Theme.px(3 * root.scale_)
 
                 Text {
-                    text: root.shortTag(root.windows[0].label)
+                    text: root.dual ? root.shortTag(root.windows[0].label) : ""
                     color: Theme.inkSecondary(root.surface)
                     font.pixelSize: 9 * root.scale_
                     font.weight: Font.DemiBold
@@ -323,7 +334,7 @@ Item {
                     font.weight: Font.DemiBold
                 }
                 Text {
-                    text: root.shortTag(root.windows[1].label)
+                    text: root.dual ? root.shortTag(root.windows[1].label) : ""
                     color: Theme.inkSecondary(root.surface)
                     font.pixelSize: 9 * root.scale_
                     font.weight: Font.DemiBold
@@ -341,17 +352,27 @@ Item {
 
         Text {
             id: singleLabel
-            visible: !root.dual
+            visible: !dualChip.visible
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.hasData ? Math.round(root.shown) + "%"
+            text: root.age.length > 0 ? root.age
+                : root.hasData ? Math.round(root.shown) + "%"
                 : root.status === "error" ? "!"
                 : "—"
             color: root.status === "error" ? Theme.critical
-                 : root.hasData ? Theme.ink(root.surface) : Theme.inkSecondary(root.surface)
-            font.pixelSize: 13 * root.scale_
+                 : root.hasData && root.age.length === 0 ? Theme.ink(root.surface)
+                 : Theme.inkSecondary(root.surface)
+            font.pixelSize: (root.age.length > 0 ? 11 : 13) * root.scale_
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
         }
+    }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: root.status === "stale"
+        onTriggered: root.now = Date.now()
     }
 
     Timer {
