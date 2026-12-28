@@ -1255,6 +1255,7 @@ Window {
                             width: (limitsGrid.width - (limitsGrid.columns - 1) * limitsGrid.spacing) / limitsGrid.columns
                             reading: modelData
                             session: root.sessionFor(modelData.provider)
+                            forecasts: Engine.forecasts.filter(f => f.provider === modelData.provider)
                             now: root.now
                             windowSlots: root.maxWindows
                         }

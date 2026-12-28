@@ -69,6 +69,8 @@ const HOOK_TIMEOUT: u64 = 3600;
 /// The longest request shown whole. A longer one can only be answered in the
 /// terminal: nothing is allowed here that was not shown in full.
 const DETAIL_MAX: usize = 6000;
+/// The longest rule offered; its words are shown whole too.
+const RULE_MAX: usize = 160;
 /// Requests held at once; more than this go to the terminal alone.
 const PENDING_MAX: usize = 32;
 
@@ -78,13 +80,19 @@ const REGISTRY_LAG_SECS: i64 = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     Allow,
+    /// Allow, and keep the rule the request showed.
+    Always,
     Deny,
 }
 
 impl Answer {
-    /// The hook's reply, as Claude Code reads it.
-    pub fn to_hook_output(self) -> Value {
+    /// The hook's reply, as Claude Code reads it. `rule` is the request's own.
+    pub fn to_hook_output(self, rule: Option<Value>) -> Value {
         let decision = match self {
+            Answer::Always => json!({
+                "behavior": "allow",
+                "updatedPermissions": rule.into_iter().collect::<Vec<_>>(),
+            }),
             Answer::Allow => json!({ "behavior": "allow" }),
             Answer::Deny => {
                 json!({ "behavior": "deny", "message": "The user denied this from Omega Notch." })
@@ -102,11 +110,51 @@ struct HookInput {
     tool_name: String,
     #[serde(default)]
     tool_input: Map<String, Value>,
+    #[serde(default)]
+    permission_suggestions: Vec<Value>,
+}
+
+/// The first rule Claude Code offers to keep, and what it grants, in words.
+/// Its other offers, such as accepting every edit, reach further than the
+/// request on screen and stay in the terminal.
+fn offered_rule(suggestions: &[Value]) -> Option<(Value, String)> {
+    suggestions.iter().find_map(|offer| {
+        let is = |key: &str, value: &str| offer.get(key).and_then(Value::as_str) == Some(value);
+        if !is("type", "addRules") || !is("behavior", "allow") {
+            return None;
+        }
+        let scope = match offer.get("destination")?.as_str()? {
+            "session" => "in this session",
+            "localSettings" => "in this project",
+            // Kept in the repository, so it reaches whoever else uses it.
+            "projectSettings" => "in this project, for everyone who works on it",
+            "userSettings" => "in every project",
+            _ => return None,
+        };
+        let rules = offer
+            .get("rules")?
+            .as_array()?
+            .iter()
+            .map(|rule| {
+                let tool = rule.get("toolName")?.as_str()?;
+                Some(match rule.get("ruleContent") {
+                    None | Some(Value::Null) => format!("any {tool}"),
+                    Some(content) => format!("{tool}({})", content.as_str()?),
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let words = visible(&format!("{} {scope}", rules.join(", ")));
+        let shown = !rules.is_empty() && words.chars().count() <= RULE_MAX;
+        shown.then(|| (offer.clone(), words))
+    })
 }
 
 /// The request in a hook's payload. `None` for the tools whose prompt is a
 /// question or a plan rather than a yes or no: those stay in the terminal.
-pub fn parse_request(body: &str, now: DateTime<Utc>) -> anyhow::Result<Option<PermissionRequest>> {
+pub fn parse_request(
+    body: &str,
+    now: DateTime<Utc>,
+) -> anyhow::Result<Option<(PermissionRequest, Option<Value>)>> {
     let input: HookInput = serde_json::from_str(body)?;
     if matches!(input.tool_name.as_str(), "AskUserQuestion" | "ExitPlanMode") {
         return Ok(None);
@@ -118,7 +166,8 @@ pub fn parse_request(body: &str, now: DateTime<Utc>) -> anyhow::Result<Option<Pe
         .get("description")
         .and_then(Value::as_str)
         .map(|text| visible(text).chars().take(200).collect());
-    Ok(Some(PermissionRequest {
+    let (rule, always) = offered_rule(&input.permission_suggestions).unzip();
+    let request = PermissionRequest {
         id: uuid::Uuid::new_v4().to_string(),
         provider: ProviderId::ClaudeCode,
         session_id: input.session_id,
@@ -133,8 +182,10 @@ pub fn parse_request(body: &str, now: DateTime<Utc>) -> anyhow::Result<Option<Pe
             detail.chars().take(DETAIL_MAX).collect()
         },
         whole,
+        always,
         requested_at: now,
-    }))
+    };
+    Ok(Some((request, rule)))
 }
 
 /// Everything the tool was given, the part that matters most first.
@@ -246,7 +297,13 @@ impl Permissions {
         let Some(at) = self.pending.iter().position(|p| p.request.id == id) else {
             return false;
         };
-        if answer == Answer::Allow && !self.pending[at].request.whole {
+        let request = &self.pending[at].request;
+        let shown = match answer {
+            Answer::Deny => true,
+            Answer::Allow => request.whole,
+            Answer::Always => request.whole && request.always.is_some(),
+        };
+        if !shown {
             return false;
         }
         self.pending.remove(at).reply.send(answer).is_ok()
@@ -418,6 +475,7 @@ mod tests {
         parse_request(&body.to_string(), Utc::now())
             .unwrap()
             .unwrap()
+            .0
     }
 
     #[test]
@@ -474,6 +532,48 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn only_a_rule_can_be_kept_and_it_says_what_it_grants() {
+        let rule = json!({ "type": "addRules", "behavior": "allow", "destination": "localSettings",
+            "rules": [{ "toolName": "Bash", "ruleContent": "npm test:*" }] });
+        let mode = json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" });
+        let (kept, words) = offered_rule(&[mode.clone(), rule.clone()]).unwrap();
+        assert_eq!(words, "Bash(npm test:*) in this project");
+        assert_eq!(
+            Answer::Always.to_hook_output(Some(kept))["hookSpecificOutput"]["decision"],
+            json!({ "behavior": "allow", "updatedPermissions": [rule] })
+        );
+        assert!(offered_rule(&[mode]).is_none());
+
+        let mut any = rule.clone();
+        any["rules"] = json!([{ "toolName": "WebSearch" }]);
+        any["destination"] = json!("session");
+        assert_eq!(
+            offered_rule(&[any]).unwrap().1,
+            "any WebSearch in this session"
+        );
+        let mut shared = rule.clone();
+        shared["destination"] = json!("projectSettings");
+        assert!(offered_rule(&[shared])
+            .unwrap()
+            .1
+            .ends_with("for everyone who works on it"));
+        let mut long = rule.clone();
+        long["rules"][0]["ruleContent"] = json!("x".repeat(RULE_MAX));
+        assert!(offered_rule(&[long]).is_none());
+        let mut deny = rule;
+        deny["behavior"] = json!("deny");
+        assert!(offered_rule(&[deny]).is_none());
+
+        // Without a rule on screen there is nothing to keep.
+        let r = request("Bash", json!({ "command": "ls" }));
+        let id = r.id.clone();
+        let mut held = Permissions::default();
+        let _answer = held.hold(r);
+        assert!(!held.answer(&id, Answer::Always));
+        assert!(held.answer(&id, Answer::Allow));
     }
 
     #[test]

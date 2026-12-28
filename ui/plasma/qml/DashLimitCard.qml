@@ -8,6 +8,8 @@ Rectangle {
 
     property var reading
     property var session: null
+    // Limits heading to run out before they reset.
+    property var forecasts: []
     property real now: Date.now()
     property int windowSlots: 1        // rows to reserve so a row of cards lines up
 
@@ -191,6 +193,12 @@ Rectangle {
             model: root.hasData ? root.windows : []
             delegate: Item {
                 required property var modelData
+                readonly property var runsOut: {
+                    const f = root.forecasts.find(f => f.label === modelData.label)
+                    const at = f && root.status === "ok" ? new Date(f.runs_out_at) : null
+                    // The window may have moved its reset since the forecast came.
+                    return at && at.getTime() > root.now && at < new Date(modelData.resets_at) ? at : null
+                }
                 readonly property real pct: Math.max(0, Math.min(100, Number(modelData.used_pct) || 0))
                 width: parent.width
                 height: 40
@@ -209,8 +217,9 @@ Rectangle {
                     anchors.right: wPct.left
                     anchors.rightMargin: 12
                     anchors.baseline: wLabel.baseline
-                    text: Theme.resetsIn(modelData.resets_at, root.now).replace("Resets ", "")
-                    color: Theme.textTertiary
+                    text: (parent.runsOut ? "out ~" + Qt.formatTime(parent.runsOut, "HH:mm") + "  ·  resets " : "")
+                          + Theme.resetsIn(modelData.resets_at, root.now).replace("Resets ", "")
+                    color: parent.runsOut ? Theme.watch : Theme.textTertiary
                     font.pixelSize: 11
                     font.features: { "tnum": 1 }
                 }

@@ -122,6 +122,17 @@ Column {
         font.pixelSize: 11 * root.scale_
     }
 
+    // Exactly what "Always" keeps, before it is clicked.
+    Text {
+        width: parent.width
+        visible: always.visible
+        text: visible ? "Always allows " + root.request.always + "." : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Theme.textSecondary
+        font.pixelSize: 11 * root.scale_
+    }
+
     Row {
         anchors.right: parent.right
         spacing: 8 * root.scale_
@@ -168,6 +179,13 @@ Column {
             label: "Deny"
             ready: root.canDeny
             onPicked: Engine.answerPermission(root.requestId, false)
+        }
+        Choice {
+            id: always
+            label: "Always allow"
+            visible: root.request !== null && root.request.whole && !!root.request.always
+            ready: root.canAllow
+            onPicked: Engine.answerPermission(root.requestId, true, true)
         }
         Choice {
             label: "Allow"

@@ -187,8 +187,12 @@ async fn handle_message(
         ClientMessage::MarkRead { chats } => {
             store.mark_read(&chats).await;
         }
-        ClientMessage::AnswerPermission { id, allow } => {
-            let answer = if allow { Answer::Allow } else { Answer::Deny };
+        ClientMessage::AnswerPermission { id, allow, always } => {
+            let answer = match (allow, always) {
+                (false, _) => Answer::Deny,
+                (true, false) => Answer::Allow,
+                (true, true) => Answer::Always,
+            };
             store.answer_permission(&id, answer);
         }
         ClientMessage::SetAnswerPermissions { enabled } => {

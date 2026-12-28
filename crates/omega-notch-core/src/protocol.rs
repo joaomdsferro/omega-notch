@@ -595,6 +595,10 @@ pub struct PermissionRequest {
     /// `detail` is all of it. When it is not, the engine takes a denial but
     /// not an approval.
     pub whole: bool,
+    /// What "always" would let it do from now on, in words, when Claude Code
+    /// offers a rule for it: "Bash(npm test:*) in this project".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub always: Option<String>,
     pub requested_at: DateTime<Utc>,
 }
 
@@ -651,6 +655,9 @@ pub enum ClientMessage {
     AnswerPermission {
         id: String,
         allow: bool,
+        /// With `allow`: also keep the rule in the request's `always`.
+        #[serde(default)]
+        always: bool,
     },
     /// Switches answering from the notch on or off, by adding the hook to
     /// Claude Code's settings or taking it out.

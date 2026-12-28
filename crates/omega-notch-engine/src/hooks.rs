@@ -54,13 +54,13 @@ async fn permission_hook(
     }
     let request = permissions::parse_request(&body, chrono::Utc::now())
         .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let answer = match request {
-        Some(request) => store.ask_permission(request).await,
-        None => None,
+    let Some((request, rule)) = request else {
+        return Ok(Json(json!({})));
     };
+    let answer = store.ask_permission(request).await;
     Ok(Json(answer.map_or_else(
         || json!({}),
-        |answer| answer.to_hook_output(),
+        |answer| answer.to_hook_output(rule),
     )))
 }
 

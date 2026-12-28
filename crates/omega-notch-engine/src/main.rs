@@ -4,6 +4,7 @@ mod ipc;
 use clap::{Parser, Subcommand};
 use omega_notch_core::config::AppConfig;
 use omega_notch_core::paths;
+use omega_notch_core::permissions;
 use omega_notch_core::UsageStore;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
@@ -25,6 +26,8 @@ enum Commands {
     Serve,
     /// Print local diagnostics for providers and paths.
     Doctor,
+    /// Take the permission hook out of Claude Code's settings.
+    RemoveHook,
 }
 
 #[tokio::main]
@@ -36,6 +39,10 @@ async fn main() -> anyhow::Result<()> {
         Commands::Doctor => {
             print!("{}", omega_notch_core::doctor::run_doctor().await);
             Ok(())
+        }
+        // Whatever its key, so the address needs none.
+        Commands::RemoveHook => {
+            permissions::set_hook(&paths::claude_settings(), &permissions::hook_url(""), false)
         }
         Commands::Serve => serve().await,
     }

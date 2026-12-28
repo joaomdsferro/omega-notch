@@ -34,7 +34,7 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `analyze_usage` | `model` (`sonnet`/`opus`), `request?`, `days?`, `search?`, `project?`, `session?` | ask Claude for advice on that dashboard's sessions |
 | `window_focused` | `pid`, `title?` | the window now in front (macOS); a finished chat it shows is read |
 | `mark_read` | `chats` (`[{provider, id}]`, at most 500 heeded) | mark these chats read without opening them ("Mark all read"); only chats the engine lists as unread are heeded |
-| `answer_permission` | `id`, `allow` | answer a request from `permissions_updated`; one already settled is ignored |
+| `answer_permission` | `id`, `allow`, `always?` | answer a request from `permissions_updated`; one already settled is ignored |
 | `set_answer_permissions` | `enabled` | add the permission hook to Claude Code's settings, or take it out |
 | `ping` | — | liveness |
 
@@ -81,7 +81,8 @@ for an answer, oldest first. It follows each snapshot asked for and is sent agai
 `project?`, `tool`, `description?`, `detail` (plain text: the command, the edit
 or the tool's input, with hidden characters spelled out), `whole` and
 `requested_at`. When `whole` is false `detail` was cut, and the engine takes a
-denial but not an approval. A request leaves the list when it is answered here
+denial but not an approval. `always?` says in words which rule Claude Code offers
+to keep for it; answering with `always` allows it and keeps that rule. A request leaves the list when it is answered here
 or in the terminal. `enabled` says whether the hook is in Claude Code's
 settings; `error` says why changing that failed. Older clients ignore it, and
 so does the macOS app for now.
