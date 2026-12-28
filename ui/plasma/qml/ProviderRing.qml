@@ -14,6 +14,8 @@ Item {
     property string sessionKind: "idle"
     // Finished chats to read, counted on a green badge.
     property int unread: 0
+    // What waits for you here, on the same badge in amber: it goes first.
+    property int needsYou: 0
     property real scale_: 1.0
     property color surface: Theme.notch    // what the ring is drawn on
 
@@ -267,17 +269,17 @@ Item {
             height: Theme.px(15 * root.scale_)
             width: Theme.px(Math.max(height, badgeText.implicitWidth + 8 * root.scale_))
             radius: height / 2
-            color: Theme.unread
+            color: root.needsYou > 0 ? Theme.waiting : Theme.unread
             border.color: root.surface
             border.width: Theme.px(1.5 * root.scale_)
-            opacity: root.unread > 0 ? 1 : 0
+            opacity: root.needsYou > 0 || root.unread > 0 ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            Accessible.name: root.unread + (root.unread === 1 ? " finished chat" : " finished chats") + " to read"
+            Accessible.name: root.needsYou > 0 ? root.needsYou + " waiting for you" : root.unread + (root.unread === 1 ? " finished chat" : " finished chats") + " to read"
             Text {
                 id: badgeText
                 anchors.centerIn: parent
-                text: root.unread
+                text: root.needsYou > 0 ? root.needsYou : root.unread
                 color: "black"
                 font.pixelSize: 9.5 * root.scale_
                 font.weight: Font.Bold

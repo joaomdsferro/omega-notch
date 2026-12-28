@@ -190,6 +190,32 @@ Window {
             count += unreadFor(activeReadings[i].provider)
         return count
     }
+    // Every session stopped for you, the longest wait first. One with a
+    // permission request is left out: the request itself is shown.
+    readonly property var waitingChats: {
+        const asked = Engine.permissions.map(p => p.session_id)
+        const out = []
+        for (const reading of activeReadings) {
+            const provider = reading.provider
+            const stopped = chatsFor(provider).filter(c => c.state === "waiting_you")
+            for (const chat of stopped) {
+                if (asked.indexOf(chat.id) < 0)
+                    out.push(Object.assign({ tool: reading.display_name }, chat))
+            }
+            // A tool that says it waits but not in which chat.
+            const session = sessionFor(provider)
+            if (stopped.length === 0 && session && session.kind === "waiting_you"
+                    && !Engine.permissions.some(p => p.provider === provider))
+                out.push({ tool: reading.display_name, provider: provider,
+                           title: session.label || "", updated_at: session.updated_at })
+        }
+        return out.sort((a, b) => (Date.parse(a.updated_at) || 0) - (Date.parse(b.updated_at) || 0))
+    }
+    readonly property int needsYou: Engine.permissions.length + waitingChats.length
+    function needsYouFrom(provider) {
+        return Engine.permissions.filter(p => p.provider === provider).length
+             + waitingChats.filter(c => c.provider === provider).length
+    }
     function tokensFor(provider) {
         const list = Engine.tokens
         for (let i = 0; i < list.length; ++i) {
@@ -380,16 +406,16 @@ Window {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 240 } }
 
-            // Finished chats to read: a dot on the nub, in a colour that
+            // Something waiting for you, or finished chats to read: a dot on the nub, in a colour that
             // reads on whatever colour the nub is, breathing so the eye
             // finds it.
             Rectangle {
                 id: unreadDot
-                visible: root.unreadCount > 0
+                visible: root.unreadCount > 0 || root.needsYou > 0
                 width: root.nubDepth * 0.7
                 height: width
                 radius: width / 2
-                color: Theme.markColor(root.nubColor)
+                color: Theme.markColor(root.nubColor, root.needsYou > 0 ? Theme.waiting : Theme.unread)
                 x: (nub.width - width) / 2
                 y: (nub.height - height) / 2
                 // A slow breath, and a touch smaller while it is faint.
@@ -464,6 +490,7 @@ Window {
                     reading: modelData
                     sessionKind: session ? session.kind : "idle"
                     unread: root.unreadFor(provider)
+                    needsYou: root.needsYouFrom(provider)
 
                     onClicked: Engine.refresh(provider)
                     onHoveredChanged_: (hovered) => {
@@ -558,7 +585,9 @@ Window {
             sessionLabel: root.cardSession && root.cardSession.label ? root.cardSession.label : ""
             chats: root.cardReading ? root.chatsFor(root.cardProvider) : []
             forecasts: Engine.forecasts.filter(f => f.provider === root.cardProvider)
-            permissions: Engine.permissions.filter(p => p.provider === root.cardProvider)
+            permissions: Engine.permissions
+            waiting: root.waitingChats
+            room: root.vertical ? root.height - 2 * margin : root.height - root.depth - root.cardGap - margin
             tokenStats: root.cardReading ? root.tokensFor(root.cardProvider) : null
             bannerKind: root.peekIndex >= 0 && root.cardProvider === Engine.peekProvider ? Engine.peekKind : ""
             bannerLabel: Engine.peekLabel

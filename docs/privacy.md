@@ -33,5 +33,7 @@
 - "Answer from the notch" (Linux, off by default, in Settings → General) adds a hook to
   `~/.claude/settings.json`, and takes it out when you switch it off. Claude Code then sends each
   permission request, with the command or edit it is about, to the engine on your computer. It is
-  held in memory until it is answered, and is not stored, logged or sent anywhere.
+  held in memory until it is answered, and is not stored, logged or sent anywhere. The hook's address
+  carries a random key, kept in `hook-key` in the same folder as the Copilot sign-in (mode 600), so
+  that the engine takes requests only from your own Claude Code.
 - The hook server listens on `127.0.0.1` only.

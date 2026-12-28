@@ -16,8 +16,13 @@ Item {
     property var tokenStats: null
     // Limits heading to run out before they reset.
     property var forecasts: []
-    // Requests waiting for a yes or no.
+    // What waits for you in any tool, not only this one.
     property var permissions: []
+    property var waiting: []
+    // Height the window leaves for the card.
+    property real room: Infinity
+    // A request to decide on takes the place of the numbers and the chats.
+    readonly property bool asking: permissions.length > 0
     property real now: Date.now()
     property real scale_: 1.0
     property bool engineConnected: true
@@ -33,7 +38,8 @@ Item {
     // Finished chats to read come first, under their own heading.
     readonly property var allUnread: chats.filter(c => c.unread)
     readonly property var unreadChats: allUnread.slice(0, maxChats)
-    readonly property var otherChats: chats.filter(c => !c.unread)
+    // The ones that need you are listed above, with the other tools'.
+    readonly property var otherChats: chats.filter(c => !c.unread && c.state !== "waiting_you")
                                            .slice(0, Math.max(2, maxChats - unreadChats.length))
     readonly property string status: reading ? (reading.status || "ok") : "offline"
     readonly property bool stale: status === "stale"
@@ -164,7 +170,7 @@ Item {
         // The session that is working or waiting
         Text {
             width: parent.width
-            visible: root.sessionKind !== "idle" && root.sessionLabel.length > 0
+            visible: root.sessionKind === "busy" && root.sessionLabel.length > 0
             text: root.sessionLabel
             color: Theme.textSecondary
             font.pixelSize: 11.5 * root.scale_
@@ -172,11 +178,21 @@ Item {
             topPadding: -6 * root.scale_
         }
 
-        PermissionPanel {
+        NeedsYouList {
+            id: needsYou
             width: parent.width
-            visible: root.permissions.length > 0
-            requests: root.permissions
+            visible: count > 0
+            permissions: root.permissions
+            waiting: root.waiting
+            inView: root.height <= root.room
+            now: root.now
             scale_: root.scale_
+        }
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Theme.hairline
+            visible: needsYou.visible
         }
 
         // Anything the provider has to say for itself
@@ -216,7 +232,7 @@ Item {
         TokenPanel {
             id: tokenPanel
             width: parent.width
-            visible: root.tokenStats !== null && root.tokenStats !== undefined
+            visible: !root.asking && root.tokenStats !== null && root.tokenStats !== undefined
             stats: root.tokenStats
             scale_: root.scale_
         }
@@ -232,7 +248,7 @@ Item {
             id: unreadList
             width: parent.width
             spacing: 9 * root.scale_
-            visible: root.unreadChats.length > 0
+            visible: !root.asking && root.unreadChats.length > 0
 
             Item {
                 width: parent.width
@@ -308,7 +324,7 @@ Item {
             id: chatList
             width: parent.width
             spacing: 9 * root.scale_
-            visible: root.otherChats.length > 0
+            visible: !root.asking && root.otherChats.length > 0
 
             Text {
                 text: "RECENT CHATS"

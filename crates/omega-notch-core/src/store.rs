@@ -47,6 +47,8 @@ struct Inner {
     limits: std::sync::Mutex<LimitWatch>,
     /// Which finished chats have been looked at. Never held across an await.
     seen: std::sync::Mutex<Seen>,
+    /// The hook server is up.
+    hooks_listening: AtomicBool,
     /// Where each limit is heading. Never held across an await.
     forecasts: std::sync::Mutex<Forecasts>,
     /// Permission requests waiting for an answer. Never held across an await.
@@ -69,6 +71,7 @@ impl UsageStore {
                 analyzing: AtomicBool::new(false),
                 limits: std::sync::Mutex::new(LimitWatch::default()),
                 seen: std::sync::Mutex::new(Seen::load()),
+                hooks_listening: AtomicBool::new(false),
                 forecasts: std::sync::Mutex::new(Forecasts::default()),
                 permissions: std::sync::Mutex::new(Permissions::default()),
                 events,
@@ -173,15 +176,47 @@ impl UsageStore {
     }
 
     pub fn permissions_message(&self, error: Option<String>) -> ServerMessage {
+        let enabled = self.answers_permissions();
         ServerMessage::PermissionsUpdated {
-            enabled: permissions::hook_installed(&paths::claude_settings()),
+            enabled,
             requests: self.permissions().requests(),
             error,
         }
     }
 
+    fn answers_permissions(&self) -> bool {
+        permissions::hook_key(&paths::hook_key_file()).is_ok_and(|key| {
+            permissions::hook_installed(&paths::claude_settings(), &permissions::hook_url(&key))
+        })
+    }
+
     fn publish_permissions(&self, error: Option<String>) {
-        let _ = self.inner.events.send(self.permissions_message(error));
+        let enabled = self.answers_permissions();
+        // Sent before the lock goes, so an older list never arrives last.
+        let held = self.permissions();
+        let _ = self.inner.events.send(ServerMessage::PermissionsUpdated {
+            enabled,
+            requests: held.requests(),
+            error,
+        });
+    }
+
+    /// The hook server has its port; before that nothing can be answered.
+    pub fn set_hooks_listening(&self) {
+        self.inner.hooks_listening.store(true, Ordering::SeqCst);
+    }
+
+    fn switch_answers(&self, enabled: bool) -> anyhow::Result<()> {
+        // Another account's engine may hold the port: its owner would be
+        // sent what Claude Code asks here.
+        anyhow::ensure!(
+            !enabled || self.inner.hooks_listening.load(Ordering::SeqCst),
+            "port {} is taken by another program, so Claude Code cannot reach the notch",
+            permissions::hook_port()
+        );
+        let key = permissions::hook_key(&paths::hook_key_file())?;
+        let url = permissions::hook_url(&key);
+        permissions::set_hook(&paths::claude_settings(), &url, enabled)
     }
 
     /// Shows a request in the notch and waits for its answer; `None` leaves
@@ -218,12 +253,10 @@ impl UsageStore {
     }
 
     pub fn set_answer_permissions(&self, enabled: bool) {
-        let error = permissions::set_hook(&paths::claude_settings(), enabled)
-            .err()
-            .map(|err| {
-                warn!(error = %err, "could not change Claude Code's settings");
-                format!("{err:#}")
-            });
+        let error = self.switch_answers(enabled).err().map(|err| {
+            warn!(error = %err, "could not change Claude Code's settings");
+            format!("{err:#}")
+        });
         self.publish_permissions(error);
     }
 
@@ -367,7 +400,10 @@ impl UsageStore {
             .events
             .send(ServerMessage::UsageUpdated { reading });
         if followed.changed {
-            let _ = self.inner.events.send(self.forecasts_message());
+            let held = self.forecasts();
+            let _ = self.inner.events.send(ServerMessage::ForecastsUpdated {
+                forecasts: held.current(),
+            });
         }
         // Passing a threshold at the same moment already says it.
         if let (Some(forecast), None) = (followed.alert, &limit) {
