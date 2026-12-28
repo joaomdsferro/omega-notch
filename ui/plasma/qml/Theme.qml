@@ -291,8 +291,8 @@ Item {
     // The colour of a mark on a surface of any colour: the unread colour
     // when it reads there, the ink otherwise. A blue dot on a blue nub is
     // invisible, and the nub's colour is the user's to choose.
-    function markColor(surface) {
-        return contrast(unread, surface) >= 3 ? unread : readableInk(surface)
+    function markColor(surface, mark) {
+        return contrast(mark, surface) >= 3 ? mark : readableInk(surface)
     }
 
     // A colour with its alpha scaled: the gauge's dashes need one, and a

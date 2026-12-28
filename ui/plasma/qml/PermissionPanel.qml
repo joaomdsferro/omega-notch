@@ -8,6 +8,8 @@ Column {
 
     property var requests: []
     property real scale_: 1.0
+    // The card fits its window, so none of this is cut off.
+    property bool inView: true
 
     readonly property var request: requests.length > 0 ? requests[0] : null
     readonly property string requestId: request ? request.id : ""
@@ -15,7 +17,7 @@ Column {
     property bool settled: false
     // The end of the text has been on screen. Nothing is allowed unread.
     property bool readToEnd: false
-    readonly property bool canAllow: settled && readToEnd && request !== null && request.whole
+    readonly property bool canAllow: inView && settled && readToEnd && request !== null && request.whole
     readonly property bool canDeny: settled && request !== null
 
     onRequestIdChanged: rearm()
@@ -112,6 +114,7 @@ Column {
         width: parent.width
         visible: text.length > 0
         text: !root.request ? ""
+            : !root.inView ? "No room to show it whole here. Allow it in the terminal."
             : !root.request.whole ? "Too long to show whole here. Allow it in the terminal."
             : root.settled && !root.readToEnd ? "Scroll to the end to allow it." : ""
         wrapMode: Text.Wrap
