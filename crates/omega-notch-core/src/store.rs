@@ -11,9 +11,12 @@ use crate::chats::{self, ActivityIndex};
 use crate::config::AppConfig;
 use crate::copilot_auth;
 use crate::limits::LimitWatch;
+use crate::paths;
+use crate::permissions::{self, Answer, Permissions, Waiting};
 use crate::protocol::{
-    Activity, ChatRef, CopilotLogin, CostEstimate, HistoryPoint, ModelDayPoint, ProviderId,
-    ProviderInfo, ReadingStatus, ServerMessage, SessionKind, SessionState, UsageReading,
+    Activity, ChatRef, CopilotLogin, CostEstimate, HistoryPoint, ModelDayPoint, PermissionRequest,
+    ProviderId, ProviderInfo, ReadingStatus, ServerMessage, SessionKind, SessionState,
+    UsageReading,
 };
 use crate::providers;
 use crate::seen::{self, Seen};
@@ -43,6 +46,8 @@ struct Inner {
     limits: std::sync::Mutex<LimitWatch>,
     /// Which finished chats have been looked at. Never held across an await.
     seen: std::sync::Mutex<Seen>,
+    /// Permission requests waiting for an answer. Never held across an await.
+    permissions: std::sync::Mutex<Permissions>,
     events: broadcast::Sender<ServerMessage>,
 }
 
@@ -61,6 +66,7 @@ impl UsageStore {
                 analyzing: AtomicBool::new(false),
                 limits: std::sync::Mutex::new(LimitWatch::default()),
                 seen: std::sync::Mutex::new(Seen::load()),
+                permissions: std::sync::Mutex::new(Permissions::default()),
                 events,
             }),
         }
@@ -139,6 +145,76 @@ impl UsageStore {
             chats: activity.chats,
             tokens: activity.tokens,
             config,
+        }
+    }
+
+    fn permissions(&self) -> std::sync::MutexGuard<'_, Permissions> {
+        self.inner
+            .permissions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn permissions_message(&self, error: Option<String>) -> ServerMessage {
+        ServerMessage::PermissionsUpdated {
+            enabled: permissions::hook_installed(&paths::claude_settings()),
+            requests: self.permissions().requests(),
+            error,
+        }
+    }
+
+    fn publish_permissions(&self, error: Option<String>) {
+        let _ = self.inner.events.send(self.permissions_message(error));
+    }
+
+    /// Shows a request in the notch and waits for its answer; `None` leaves
+    /// it to the terminal. Dropping the future withdraws the request.
+    pub async fn ask_permission(&self, request: PermissionRequest) -> Option<Answer> {
+        struct Withdraw<'a>(&'a UsageStore, String);
+        impl Drop for Withdraw<'_> {
+            fn drop(&mut self) {
+                let gone = self.0.permissions().withdraw(&self.1);
+                if gone {
+                    self.0.publish_permissions(None);
+                }
+            }
+        }
+
+        // With no shell listening there is nobody to answer.
+        if self.inner.events.receiver_count() == 0 {
+            return None;
+        }
+        let id = request.id.clone();
+        let answer = self.permissions().hold(request)?;
+        let _withdraw = Withdraw(self, id);
+        self.publish_permissions(None);
+        answer.await.ok()
+    }
+
+    pub fn answer_permission(&self, id: &str, answer: Answer) {
+        let answered = self.permissions().answer(id, answer);
+        if !answered {
+            info!("a permission answer came too late, or was not allowed here");
+        }
+        // Also when it was refused: the shell then shows what is really left.
+        self.publish_permissions(None);
+    }
+
+    pub fn set_answer_permissions(&self, enabled: bool) {
+        let error = permissions::set_hook(&paths::claude_settings(), enabled)
+            .err()
+            .map(|err| {
+                warn!(error = %err, "could not change Claude Code's settings");
+                format!("{err:#}")
+            });
+        self.publish_permissions(error);
+    }
+
+    /// Withdraws the requests answered in the terminal.
+    pub fn settle_permissions(&self, sessions: &HashMap<String, Waiting>) {
+        let settled = self.permissions().settle(sessions, Utc::now());
+        if settled {
+            self.publish_permissions(None);
         }
     }
 

@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use omega_notch_core::jump::{self, ChatTarget};
+use omega_notch_core::permissions::Answer;
 use omega_notch_core::protocol::{ClientMessage, ServerMessage, ENGINE_NAME, PROTOCOL_VERSION};
 use omega_notch_core::UsageStore;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -80,6 +81,7 @@ async fn handle_client(stream: UnixStream, store: UsageStore) -> anyhow::Result<
                         warn!(skipped = n, "client lagged; sending fresh snapshot");
                         if subscribed {
                             write_msg(&mut writer, &store.snapshot().await).await?;
+                            write_msg(&mut writer, &store.permissions_message(None)).await?;
                         }
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
@@ -113,6 +115,7 @@ async fn handle_message(
         ClientMessage::Subscribe => {
             *subscribed = true;
             write_msg(writer, &store.snapshot().await).await?;
+            write_msg(writer, &store.permissions_message(None)).await?;
         }
         ClientMessage::GetSnapshot => {
             write_msg(writer, &store.snapshot().await).await?;
@@ -179,6 +182,13 @@ async fn handle_message(
         }
         ClientMessage::MarkRead { chats } => {
             store.mark_read(&chats).await;
+        }
+        ClientMessage::AnswerPermission { id, allow } => {
+            let answer = if allow { Answer::Allow } else { Answer::Deny };
+            store.answer_permission(&id, answer);
+        }
+        ClientMessage::SetAnswerPermissions { enabled } => {
+            store.set_answer_permissions(enabled);
         }
         ClientMessage::GetDashboard {
             days,

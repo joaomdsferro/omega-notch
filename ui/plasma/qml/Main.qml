@@ -557,6 +557,7 @@ Window {
             sessionKind: root.cardSession ? root.cardSession.kind : "idle"
             sessionLabel: root.cardSession && root.cardSession.label ? root.cardSession.label : ""
             chats: root.cardReading ? root.chatsFor(root.cardProvider) : []
+            permissions: Engine.permissions.filter(p => p.provider === root.cardProvider)
             tokenStats: root.cardReading ? root.tokensFor(root.cardProvider) : null
             bannerKind: root.peekIndex >= 0 && root.cardProvider === Engine.peekProvider ? Engine.peekKind : ""
             bannerLabel: Engine.peekLabel

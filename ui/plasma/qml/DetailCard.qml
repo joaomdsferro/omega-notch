@@ -14,6 +14,8 @@ Item {
     property string sessionLabel: ""
     property var chats: []
     property var tokenStats: null
+    // Requests waiting for a yes or no.
+    property var permissions: []
     property real now: Date.now()
     property real scale_: 1.0
     property bool engineConnected: true
@@ -166,6 +168,13 @@ Item {
             font.pixelSize: 11.5 * root.scale_
             elide: Text.ElideRight
             topPadding: -6 * root.scale_
+        }
+
+        PermissionPanel {
+            width: parent.width
+            visible: root.permissions.length > 0
+            requests: root.permissions
+            scale_: root.scale_
         }
 
         // Anything the provider has to say for itself

@@ -34,6 +34,8 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `analyze_usage` | `model` (`sonnet`/`opus`), `request?`, `days?`, `search?`, `project?`, `session?` | ask Claude for advice on that dashboard's sessions |
 | `window_focused` | `pid`, `title?` | the window now in front (macOS); a finished chat it shows is read |
 | `mark_read` | `chats` (`[{provider, id}]`, at most 500 heeded) | mark these chats read without opening them ("Mark all read"); only chats the engine lists as unread are heeded |
+| `answer_permission` | `id`, `allow` | answer a request from `permissions_updated`; one already settled is ignored |
+| `set_answer_permissions` | `enabled` | add the permission hook to Claude Code's settings, or take it out |
 | `ping` | — | liveness |
 
 ## Engine → Client
@@ -48,6 +50,7 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `session_updated` | `session` |
 | `session_finished` | `session` |
 | `session_waiting` | `session` |
+| `permissions_updated` | `enabled`, `requests`, `error?` |
 | `limit_reached` | `limit` |
 | `config_updated` | `config` |
 | `raise_window` | `pids`, `hints`, `tty?` |
@@ -61,6 +64,17 @@ window. `pids` is the session's process and its parents, nearest first; the
 first one that is an app owns the window. `hints` are words its title may
 carry, best first. `tty` is the session's terminal (`/dev/ttys003`), for
 picking the tab. Other clients ignore it.
+
+`permissions_updated` (v6) lists every Claude Code permission request waiting
+for an answer, oldest first. It follows the snapshot that answers `subscribe`
+and is sent again on every change. Each has `id`, `provider`, `session_id`,
+`project?`, `tool`, `description?`, `detail` (plain text: the command, the edit
+or the tool's input, with hidden characters spelled out), `whole` and
+`requested_at`. When `whole` is false `detail` was cut, and the engine takes a
+denial but not an approval. A request leaves the list when it is answered here
+or in the terminal. `enabled` says whether the hook is in Claude Code's
+settings; `error` says why changing that failed. Older clients ignore it, and
+so does the macOS app for now.
 
 `limit_reached` (v5) says a provider's headline window (its first) has passed
 80% or reached 100%: `limit` has `provider`, `display_name`, `label` (the

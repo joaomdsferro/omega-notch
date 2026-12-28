@@ -14,6 +14,7 @@ use walkdir::WalkDir;
 use crate::chats::{self, CursorComposerSession, LiveSession};
 use crate::memo::FileMemo;
 use crate::paths;
+use crate::permissions::Waiting;
 use crate::protocol::{ProviderId, SessionKind, SessionState};
 use crate::providers::profiles;
 use crate::store::UsageStore;
@@ -169,6 +170,9 @@ impl ClaudeTracker {
     async fn publish(&mut self, store: &UsageStore) {
         let mut announced: Vec<(ProviderId, SessionState)> = Vec::new();
         let mut known = HashMap::new();
+        // Without a registry nothing says a request was answered elsewhere;
+        // it then waits for the hook to end.
+        let mut registry: Option<HashMap<String, Waiting>> = None;
         for profile in profiles::claude_profiles() {
             let live = match chats::read_claude_sessions(&profile.dir.join("sessions")) {
                 Some(live) => live,
@@ -202,10 +206,20 @@ impl ClaudeTracker {
                 }
             }
 
+            registry.get_or_insert_with(HashMap::new);
             let mut live = live;
             live.sort_by_key(|s| s.pid);
             for session in &live {
                 known.insert(session.pid, session.state);
+                if let Some(id) = &session.session_id {
+                    let waiting = Waiting {
+                        state: session.state,
+                        since: session.updated_at,
+                    };
+                    registry
+                        .get_or_insert_with(HashMap::new)
+                        .insert(id.clone(), waiting);
+                }
             }
             store
                 .set_session(summarize_claude(&live, &profile.id))
@@ -213,6 +227,9 @@ impl ClaudeTracker {
         }
         self.known = known;
         self.primed = true;
+        if let Some(registry) = registry {
+            store.settle_permissions(&registry);
+        }
 
         for (_, state) in announced {
             store.announce(state).await;

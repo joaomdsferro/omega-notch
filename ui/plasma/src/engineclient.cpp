@@ -213,6 +213,11 @@ void EngineClient::onDisconnected()
         m_connected = false;
         emit connectedChanged();
     }
+    // The engine held these; without it only the terminal can answer.
+    if (!m_permissions.isEmpty()) {
+        m_permissions.clear();
+        emit permissionsChanged();
+    }
     // The answer would come on this connection; it will not now.
     if (m_dashboardLoading) {
         m_dashboardLoading = false;
@@ -294,6 +299,11 @@ void EngineClient::handleServerMessage(const QJsonObject &obj)
         emit limitReached(limitMessage(limit, QDateTime::currentDateTimeUtc()));
     } else if (type == QLatin1String("activity_updated")) {
         applyActivity(obj);
+    } else if (type == QLatin1String("permissions_updated")) {
+        m_permissions = obj.value(QStringLiteral("requests")).toArray().toVariantList();
+        m_answersPermissions = obj.value(QStringLiteral("enabled")).toBool();
+        m_permissionsError = obj.value(QStringLiteral("error")).toString();
+        emit permissionsChanged();
     } else if (type == QLatin1String("dashboard")) {
         applyDashboard(obj);
     } else if (type == QLatin1String("usage_analysis")) {
@@ -628,6 +638,20 @@ void EngineClient::markRead(const QVariantList &chats)
     // The engine answers with activity_updated, which clears the marks here.
     sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("mark_read")},
                          {QStringLiteral("chats"), refs}});
+}
+
+void EngineClient::answerPermission(const QString &id, bool allow)
+{
+    // The engine answers with permissions_updated, which takes it off here.
+    sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("answer_permission")},
+                         {QStringLiteral("id"), id},
+                         {QStringLiteral("allow"), allow}});
+}
+
+void EngineClient::setAnswersPermissions(bool enabled)
+{
+    sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("set_answer_permissions")},
+                         {QStringLiteral("enabled"), enabled}});
 }
 
 QStringList EngineClient::unreadLiveChats() const

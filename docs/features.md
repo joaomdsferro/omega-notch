@@ -11,6 +11,10 @@
   - **tokens today** (input, output, cache), the last seven days, and the split per model
   - **recent chats**: title, project, model, tokens spent, and which ones are working or need you.
     Click one to jump to it: the terminal or VS Code window running it, or a new one resuming it
+- **Answer Claude from the notch** (Linux, off until you switch it on in Settings → General): when
+  a Claude Code session asks for permission, its card shows the whole command or edit with Allow and
+  Deny. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,
+  plans and requests too long to show whole are for the terminal
 - The card opens by itself for a few seconds, with a sound, when a session finishes or asks
   something, and when a tool's main limit passes 80% and when it reaches 100%. System
   notifications for these are optional and off by default
