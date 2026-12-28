@@ -43,6 +43,8 @@ final class NotchModel {
   /// Where each of the card's chats (and its "Mark all read" button, under
   /// `CardView.markAllReadKey`) is drawn, in panel coordinates.
   @ObservationIgnored var chatFrames: [String: CGRect] = [:]
+  /// Those of them that cannot be clicked yet.
+  @ObservationIgnored var blockedChats: Set<String> = []
 
   @ObservationIgnored private var hideTimer: Timer?
   @ObservationIgnored private var unhoverTimer: Timer?
@@ -309,6 +311,12 @@ final class NotchModel {
     }
   }
 
+  /// The whole card is inside the panel, so nothing in it is cut off.
+  var cardFits: Bool {
+    let room = vertical ? panelSize.height - 24 : panelSize.height - depth - cardGap - 12
+    return cardSize.height <= room
+  }
+
   var tailOffset: CGFloat { cardAim - (vertical ? cardFrame.minY : cardFrame.minX) }
 
   // MARK: Pointer
@@ -331,7 +339,9 @@ final class NotchModel {
     let chat = onCard ? chatFrames.first { $0.value.contains(point) }?.key ?? "" : ""
     if chat != hoveredChat {
       hoveredChat = chat
-      (chat.isEmpty ? NSCursor.arrow : NSCursor.pointingHand).set()
+      let cursor: NSCursor =
+        chat.isEmpty ? .arrow : blockedChats.contains(chat) ? .operationNotAllowed : .pointingHand
+      cursor.set()
     }
 
     // The ring under the pointer, or the card it opened.

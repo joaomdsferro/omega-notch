@@ -1,0 +1,18 @@
+{
+  "type": "permissions_updated",
+  "enabled": true,
+  "requests": [
+    {
+      "id": "8f14e45f-ceea-467f-a0e6-6f1b2c3d4e5f",
+      "provider": "claude_code",
+      "session_id": "session-1",
+      "project": "omega-notch",
+      "tool": "Bash",
+      "description": "Run the tests",
+      "detail": "cargo test --workspace",
+      "whole": true,
+      "always": "Bash(cargo test *) in this project",
+      "requested_at": "2026-10-01T14:42:00Z"
+    }
+  ]
+}

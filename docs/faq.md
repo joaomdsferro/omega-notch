@@ -28,6 +28,9 @@ first start.
 <details>
 <summary><strong>How do I remove it?</strong></summary>
 
+If "Answer from the notch" is on, switch it off first on macOS (Settings → General): that takes its
+hook out of Claude Code's settings.
+
 On macOS, run `brew uninstall --cask --zap omega-notch`, which removes its settings too. Without
 Homebrew, quit it and move it to the Trash; settings stay in
 `~/Library/Application Support/omega-notch`, so delete that folder to remove everything.

@@ -86,6 +86,7 @@ struct SettingsView: View {
           case .alerts: alerts
           case .appearance: appearance
           case .general:
+            claudeCode
             windows
             startup
             updates
@@ -457,7 +458,7 @@ struct SettingsView: View {
       SettingsSwitch(
         title: "Usage limits",
         subtitle: config.alertsEnabled
-          ? "When a provider passes 80% and when it reaches 100%"
+          ? "When a provider passes 80%, reaches 100%, or is about to run out before it resets"
           : "Notifications are off",
         isOn: config.limitAlerts
       ) { on in update { $0.limitAlerts = on } }
@@ -579,6 +580,19 @@ struct SettingsView: View {
         subtitleIsError: !loginError.isEmpty,
         isOn: openAtLogin
       ) { on in setOpenAtLogin(on) }
+    }
+  }
+
+  private var claudeCode: some View {
+    SettingsSection(heading: "Claude Code") {
+      SettingsSwitch(
+        title: "Answer from the notch",
+        subtitle: client.permissionsError.isEmpty
+          ? "Allow or deny what Claude asks to do, from its card. The terminal still asks too. Adds a hook to ~/.claude/settings.json; switching this off takes it out"
+          : client.permissionsError,
+        subtitleIsError: !client.permissionsError.isEmpty,
+        isOn: client.answersPermissions, enabled: client.connected
+      ) { on in client.setAnswersPermissions(on) }
     }
   }
 

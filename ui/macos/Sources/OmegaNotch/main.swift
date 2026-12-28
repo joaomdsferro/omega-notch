@@ -29,6 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     client.onLimitReached = { [weak self] limit in
       self?.announce(Format.limitAlert(limit), .waiting)
     }
+    client.onLimitAhead = { [weak self] forecast in
+      self?.announce("\(forecast.displayName): \(Format.forecastBanner(forecast)), before it resets", .waiting)
+    }
     client.onCopilotCode = { login in Windows.finishCopilotSignIn(login) }
     client.onRaiseWindow = { request in WindowRaiser.raise(request) }
     client.start()

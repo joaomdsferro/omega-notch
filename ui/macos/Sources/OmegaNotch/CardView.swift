@@ -16,6 +16,11 @@ struct CardView: View {
   var hoveredChat = ""
   /// Reports where a chat row sits (nil once it is gone), for that tracking.
   var placeChat: (String, CGRect?) -> Void = { _, _ in }
+  /// The card is showing, and fits its panel.
+  var active = true
+  var inView = true
+  /// Says which of the placed keys cannot be clicked yet.
+  var blockChat: (String, Bool) -> Void = { _, _ in }
 
   private var reading: UsageReading? { client.reading(for: provider) }
   private var session: SessionState? { reading == nil ? nil : client.session(for: provider) }
@@ -23,18 +28,26 @@ struct CardView: View {
   private var sessionLabel: String { session?.label ?? "" }
   private var status: String { reading?.status ?? "offline" }
   private var stats: TokenStats? { reading == nil ? nil : client.tokens(for: provider) }
+  /// A request to decide on takes the place of the numbers and the chats.
+  private var asking: Bool { !client.permissions.isEmpty }
   private var chats: [ChatSummary] { reading == nil ? [] : client.chats(for: provider) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12 * s) {
       if !bannerKind.isEmpty { banner }
       header
-      if sessionKind != .idle && !sessionLabel.isEmpty {
+      if sessionKind == .busy && !sessionLabel.isEmpty {
         Text(sessionLabel)
           .font(.notch(11.5 * s))
           .foregroundStyle(Theme.textSecondary)
           .lineLimit(1)
           .padding(.top, -6 * s)
+      }
+      if client.needsYou > 0 {
+        NeedsYouView(
+          client: client, now: now, s: s, active: active, inView: inView, hovered: hoveredChat,
+          place: placeChat, block: blockChat)
+        Rectangle().fill(Theme.hairline).frame(height: 1)
       }
       if !message.isEmpty {
         Text(message)
@@ -44,9 +57,13 @@ struct CardView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       ForEach(Array((reading?.windows ?? []).enumerated()), id: \.offset) { _, window in
-        UsageRow(window: window, now: now, s: s)
+        UsageRow(
+          window: window,
+          forecast: status == "ok"
+            ? client.forecasts(for: provider).first { $0.label == window.label } : nil,
+          now: now, s: s)
       }
-      if let stats {
+      if let stats, !asking {
         Rectangle().fill(Theme.hairline).frame(height: 1)
         TokenPanel(stats: stats, s: s)
       }
@@ -204,6 +221,8 @@ struct CardView: View {
 /// One limit window: what it is, when it resets, and how much is gone.
 struct UsageRow: View {
   var window: UsageWindow
+  /// Set when the recent pace empties it before the reset.
+  var forecast: LimitForecast?
   var now: Date
   var s: CGFloat
 
@@ -230,9 +249,17 @@ struct UsageRow: View {
         }
       }
       .frame(height: 4 * s)
-      Text("\(Int(pct.rounded()))% used")
-        .font(.notch(11 * s, tabular: true))
-        .foregroundStyle(Theme.textSecondary)
+      HStack(alignment: .firstTextBaseline) {
+        Text("\(Int(pct.rounded()))% used")
+          .foregroundStyle(Theme.textSecondary)
+        Spacer(minLength: 8 * s)
+        if let at = forecast?.runsOut(before: window.resetsAt, now: now) {
+          Text("At this pace, out ~\(Format.formatted(at, "HH:mm"))")
+            .foregroundStyle(Theme.watch)
+            .lineLimit(1)
+        }
+      }
+      .font(.notch(11 * s, tabular: true))
     }
   }
 }

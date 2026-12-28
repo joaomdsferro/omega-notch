@@ -87,6 +87,11 @@ public enum Format {
       : "\(Int(limit.usedPct.rounded(.down)))% of \(limit.label) used"
   }
 
+  /// "Current session may run out around 16:40": a pace, not a fact.
+  public static func forecastBanner(_ forecast: LimitForecast) -> String {
+    "\(forecast.label) may run out around \(formatted(forecast.runsOutAt, "HH:mm"))"
+  }
+
   /// A `yyyy-MM-dd` day against today's: "Today", "Yesterday", then "14 Oct".
   public static func day(_ iso: String, today: String) -> String {
     if iso == today { return "Today" }
