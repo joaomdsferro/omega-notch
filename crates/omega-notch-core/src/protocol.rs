@@ -563,6 +563,18 @@ pub struct ChatRef {
     pub id: String,
 }
 
+/// An estimate: at its recent pace, a limit runs out before it resets (v6,
+/// additive; see `forecast.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LimitForecast {
+    pub provider: ProviderId,
+    pub display_name: String,
+    /// The window's own name, such as "Current session".
+    pub label: String,
+    pub runs_out_at: DateTime<Utc>,
+    pub resets_at: DateTime<Utc>,
+}
+
 /// Something a Claude Code session asks leave to do (v6, additive; see
 /// `permissions.rs`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -733,6 +745,15 @@ pub enum ServerMessage {
     },
     SessionWaiting {
         session: SessionState,
+    },
+    /// Every limit set to run out before its reset (v6, additive). Sent after
+    /// each snapshot asked for and whenever it changes.
+    ForecastsUpdated {
+        forecasts: Vec<LimitForecast>,
+    },
+    /// A limit is about to run out before its reset (v6, additive).
+    LimitAhead {
+        forecast: LimitForecast,
     },
     /// Every permission request waiting for an answer, oldest first, and
     /// whether they come here at all (v6, additive). Sent after each snapshot

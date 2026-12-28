@@ -10,6 +10,7 @@ use tracing::{info, warn};
 use crate::chats::{self, ActivityIndex};
 use crate::config::AppConfig;
 use crate::copilot_auth;
+use crate::forecast::Forecasts;
 use crate::limits::LimitWatch;
 use crate::paths;
 use crate::permissions::{self, Answer, Permissions, Waiting};
@@ -46,6 +47,8 @@ struct Inner {
     limits: std::sync::Mutex<LimitWatch>,
     /// Which finished chats have been looked at. Never held across an await.
     seen: std::sync::Mutex<Seen>,
+    /// Where each limit is heading. Never held across an await.
+    forecasts: std::sync::Mutex<Forecasts>,
     /// Permission requests waiting for an answer. Never held across an await.
     permissions: std::sync::Mutex<Permissions>,
     events: broadcast::Sender<ServerMessage>,
@@ -66,6 +69,7 @@ impl UsageStore {
                 analyzing: AtomicBool::new(false),
                 limits: std::sync::Mutex::new(LimitWatch::default()),
                 seen: std::sync::Mutex::new(Seen::load()),
+                forecasts: std::sync::Mutex::new(Forecasts::default()),
                 permissions: std::sync::Mutex::new(Permissions::default()),
                 events,
             }),
@@ -145,6 +149,19 @@ impl UsageStore {
             chats: activity.chats,
             tokens: activity.tokens,
             config,
+        }
+    }
+
+    fn forecasts(&self) -> std::sync::MutexGuard<'_, Forecasts> {
+        self.inner
+            .forecasts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn forecasts_message(&self) -> ServerMessage {
+        ServerMessage::ForecastsUpdated {
+            forecasts: self.forecasts().current(),
         }
     }
 
@@ -344,10 +361,25 @@ impl UsageStore {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .check(&reading);
+        let followed = self.forecasts().follow(&reading);
         let _ = self
             .inner
             .events
             .send(ServerMessage::UsageUpdated { reading });
+        if followed.changed {
+            let _ = self.inner.events.send(self.forecasts_message());
+        }
+        // Passing a threshold at the same moment already says it.
+        if let (Some(forecast), None) = (followed.alert, &limit) {
+            let config = self.config().await;
+            if config.alerts.limits && !config.alerts_muted(&forecast.provider) {
+                info!(provider = ?forecast.provider, "limit running out early");
+                let _ = self
+                    .inner
+                    .events
+                    .send(ServerMessage::LimitAhead { forecast });
+            }
+        }
 
         if let Some(limit) = limit {
             let config = self.config().await;

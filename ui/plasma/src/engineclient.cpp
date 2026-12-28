@@ -36,6 +36,14 @@ static QString limitBanner(const QJsonObject &limit)
         : QStringLiteral("%1% of %2 used").arg(pct).arg(label);
 }
 
+// "Current session may run out around 16:40", for a pace and not a fact.
+static QString forecastBanner(const QJsonObject &forecast)
+{
+    const QDateTime at = QDateTime::fromString(forecast.value(QStringLiteral("runs_out_at")).toString(), Qt::ISODate);
+    return QStringLiteral("%1 may run out around %2")
+        .arg(forecast.value(QStringLiteral("label")).toString(), at.toLocalTime().toString(QStringLiteral("HH:mm")));
+}
+
 // "Claude Code: 81% of Current session used. Resets in 2h 10m", the same
 // text as the macOS shell's, with the reset worded as Theme.resetsIn words it.
 static QString limitMessage(const QJsonObject &limit, const QDateTime &now)
@@ -297,6 +305,15 @@ void EngineClient::handleServerMessage(const QJsonObject &obj)
                     limit.value(QStringLiteral("threshold")).toInt() >= 100 ? QStringLiteral("limit_reached")
                                                                             : QStringLiteral("limit"));
         emit limitReached(limitMessage(limit, QDateTime::currentDateTimeUtc()));
+    } else if (type == QLatin1String("forecasts_updated")) {
+        m_forecasts = obj.value(QStringLiteral("forecasts")).toArray().toVariantList();
+        emit forecastsChanged();
+    } else if (type == QLatin1String("limit_ahead")) {
+        const QJsonObject forecast = obj.value(QStringLiteral("forecast")).toObject();
+        const QString banner = forecastBanner(forecast);
+        triggerPeek(forecast.value(QStringLiteral("provider")).toString(), banner, QStringLiteral("limit"));
+        emit limitReached(QStringLiteral("%1: %2, before it resets")
+                              .arg(forecast.value(QStringLiteral("display_name")).toString(), banner));
     } else if (type == QLatin1String("activity_updated")) {
         applyActivity(obj);
     } else if (type == QLatin1String("permissions_updated")) {

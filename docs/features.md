@@ -11,6 +11,9 @@
   - **tokens today** (input, output, cache), the last seven days, and the split per model
   - **recent chats**: title, project, model, tokens spent, and which ones are working or need you.
     Click one to jump to it: the terminal or VS Code window running it, or a new one resuming it
+- **When a limit runs out** (Linux): if your recent pace empties a limit before it resets, its card
+  says around what time, and one alert comes when that is less than an hour away. It is an estimate
+  from the last 45 minutes, shown only when there is enough to go on
 - **Answer Claude from the notch** (Linux, off until you switch it on in Settings → General): when
   a Claude Code session asks for permission, its card shows the whole command or edit with Allow and
   Deny. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,

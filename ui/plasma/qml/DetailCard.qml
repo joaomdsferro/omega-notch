@@ -14,6 +14,8 @@ Item {
     property string sessionLabel: ""
     property var chats: []
     property var tokenStats: null
+    // Limits heading to run out before they reset.
+    property var forecasts: []
     // Requests waiting for a yes or no.
     property var permissions: []
     property real now: Date.now()
@@ -197,6 +199,7 @@ Item {
                 required property var modelData
                 width: content.width
                 window: modelData
+                forecast: root.forecasts.find(f => f.label === modelData.label) ?? null
                 now: root.now
                 scale_: root.scale_
                 stale: root.stale

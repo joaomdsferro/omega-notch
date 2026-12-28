@@ -1881,7 +1881,7 @@ Window {
                 FormRow {
                     icon: "activity"
                     title: "Usage limits"
-                    hint: Engine.alertsEnabled ? "When a provider passes 80% and when it reaches 100%"
+                    hint: Engine.alertsEnabled ? "When a provider passes 80%, reaches 100%, or is about to run out before it resets"
                                                : "Notifications are off, so no limit alerts"
 
                     SettingsToggle {
