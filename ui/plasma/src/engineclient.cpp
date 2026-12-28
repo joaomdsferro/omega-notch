@@ -657,12 +657,13 @@ void EngineClient::markRead(const QVariantList &chats)
                          {QStringLiteral("chats"), refs}});
 }
 
-void EngineClient::answerPermission(const QString &id, bool allow)
+void EngineClient::answerPermission(const QString &id, bool allow, bool always)
 {
     // The engine answers with permissions_updated, which takes it off here.
     sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("answer_permission")},
                          {QStringLiteral("id"), id},
-                         {QStringLiteral("allow"), allow}});
+                         {QStringLiteral("allow"), allow},
+                         {QStringLiteral("always"), always}});
 }
 
 void EngineClient::setAnswersPermissions(bool enabled)

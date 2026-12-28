@@ -15,11 +15,11 @@
   whichever card you open: permission requests first, then the sessions stopped the longest. Click
   one to go to it. An amber number on a ring, and an amber dot on the nub, say something is waiting
 - **When a limit runs out** (Linux): if your recent pace empties a limit before it resets, its card
-  says around what time, and one alert comes when that is less than an hour away. It is an estimate
+  and the dashboard say around what time, and one alert comes when that is less than an hour away. It is an estimate
   from the last 45 minutes, shown only when there is enough to go on
 - **Answer Claude from the notch** (Linux, off until you switch it on in Settings → General): when
   a Claude Code session asks for permission, its card shows the whole command or edit with Allow and
-  Deny. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,
+  Deny, and Always when Claude Code offers a rule for it, saying which. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,
   plans and requests too long to show whole are for the terminal
 - The card opens by itself for a few seconds, with a sound, when a session finishes or asks
   something, and when a tool's main limit passes 80% and when it reaches 100%. System

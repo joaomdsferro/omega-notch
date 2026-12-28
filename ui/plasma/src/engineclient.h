@@ -230,7 +230,7 @@ public:
     Q_INVOKABLE void openChat(const QVariantMap &chat);
     // Marks these chats read without opening them ("Mark all read").
     Q_INVOKABLE void markRead(const QVariantList &chats);
-    Q_INVOKABLE void answerPermission(const QString &id, bool allow);
+    Q_INVOKABLE void answerPermission(const QString &id, bool allow, bool always = false);
     Q_INVOKABLE void setAnswersPermissions(bool enabled);
     // Ids of the live chats that finished while you were away.
     QStringList unreadLiveChats() const;
