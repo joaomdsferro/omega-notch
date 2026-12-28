@@ -239,7 +239,7 @@ struct DashboardView: View {
         }
 
         DashCard(
-          heading: "Tokens", caption: "Per day · hover a day for the breakdown",
+          heading: "Tokens", caption: "Per day, cache reads included · hover a day for the breakdown",
           trailing: {
             DashSegmented(
               options: [
@@ -399,10 +399,10 @@ struct DashboardView: View {
       return (d >= 0 ? "▲ " : "▼ ") + "\(Int(abs(d).rounded()))% vs 6-day average"
     }()
     return HStack(spacing: 0) {
-      Stat(label: "Tokens today", value: Format.tokens(tokensToday), note: change)
+      Stat(label: "Tokens today, with cache", value: Format.tokens(tokensToday), note: change)
       Divider().overlay(Theme.hairline).padding(.vertical, 16)
       Stat(
-        label: "Tokens · \(days) days", value: Format.tokens(rangeTotal),
+        label: "Tokens with cache · \(days) days", value: Format.tokens(rangeTotal),
         note: activeDays > 0
           ? "\(Format.tokens(rangeTotal / Double(activeDays))) per active day · \(activeDays) active"
           : "No history in this range")
@@ -1135,7 +1135,7 @@ private struct DashChatRow: View {
 
   @State private var hovered = false
 
-  private var tokens: Double { chat.tokens?.total ?? 0 }
+  private var tokens: Double { chat.tokens?.fresh ?? 0 }
 
   private var place: String {
     var parts: [String] = []

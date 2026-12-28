@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 /// A provider's stable id on the wire. Open-ended on purpose: the engine's
@@ -239,6 +239,12 @@ impl TokenTotals {
         self.input + self.output + self.cache_read + self.cache_write
     }
 
+    /// Without cache re-reads: every turn re-reads the whole history, which
+    /// would drown what the model was newly given or wrote.
+    pub fn fresh(&self) -> u64 {
+        self.input + self.output + self.cache_write
+    }
+
     pub fn add(&mut self, other: &TokenTotals) {
         self.input += other.input;
         self.output += other.output;
@@ -315,12 +321,50 @@ pub struct DayTokens {
     /// Local calendar day, `YYYY-MM-DD`.
     pub date: String,
     pub total: u64,
+    /// `total` without cache re-reads (additive).
+    #[serde(default)]
+    pub fresh: u64,
+}
+
+impl DayTokens {
+    pub fn new(day: NaiveDate, tokens: &TokenTotals) -> Self {
+        Self {
+            date: day.format("%Y-%m-%d").to_string(),
+            total: tokens.total(),
+            fresh: tokens.fresh(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelTokens {
     pub model: String,
     pub total: u64,
+    /// `total` without cache re-reads (additive).
+    #[serde(default)]
+    pub fresh: u64,
+}
+
+impl ModelTokens {
+    /// The models that spent anything, most fresh tokens first: the order
+    /// their shares are shown in.
+    pub fn ranked(models: impl IntoIterator<Item = (String, TokenTotals)>) -> Vec<Self> {
+        let mut ranked: Vec<Self> = models
+            .into_iter()
+            .filter(|(_, tokens)| tokens.total() > 0)
+            .map(|(model, tokens)| Self {
+                model,
+                total: tokens.total(),
+                fresh: tokens.fresh(),
+            })
+            .collect();
+        ranked.sort_by(|a, b| {
+            (b.fresh, b.total)
+                .cmp(&(a.fresh, a.total))
+                .then_with(|| a.model.cmp(&b.model))
+        });
+        ranked
+    }
 }
 
 /// One persisted day for the dashboard chart (see `history.rs`).
@@ -729,4 +773,28 @@ pub const ENGINE_NAME: &str = "omega-notch-engine";
 
 fn default_dashboard_days() -> u32 {
     30
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+
+    #[test]
+    fn models_rank_by_fresh_tokens_not_by_cache_reads() {
+        let spent = |input, cache_read| TokenTotals {
+            input,
+            cache_read,
+            ..TokenTotals::default()
+        };
+        let ranked = ModelTokens::ranked([
+            ("Cached".to_string(), spent(1_000, 98_000)),
+            ("Fresh".to_string(), spent(3_000, 0)),
+            ("Idle".to_string(), spent(0, 0)),
+        ]);
+        let seen: Vec<_> = ranked
+            .iter()
+            .map(|m| (m.model.as_str(), m.fresh, m.total))
+            .collect();
+        assert_eq!(seen, [("Fresh", 3_000, 3_000), ("Cached", 1_000, 99_000)]);
+    }
 }

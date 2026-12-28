@@ -242,10 +242,7 @@ fn empty_stats(today: NaiveDate) -> TokenStats {
     let daily = (0..HISTORY_DAYS)
         .map(|offset| {
             let day = first_day + ChronoDuration::days(offset);
-            DayTokens {
-                date: day.format("%Y-%m-%d").to_string(),
-                total: 0,
-            }
+            DayTokens::new(day, &TokenTotals::default())
         })
         .collect();
     TokenStats {
@@ -534,7 +531,7 @@ fn activity_from(conn: &Connection, now: DateTime<Local>) -> (Vec<ChatSummary>, 
     let mut per_day: HashMap<NaiveDate, TokenTotals> = HashMap::new();
     let mut per_day_model: HashMap<(NaiveDate, String), TokenTotals> = HashMap::new();
     let mut per_session: HashMap<(String, NaiveDate, String), TokenTotals> = HashMap::new();
-    let mut models_today: HashMap<String, u64> = HashMap::new();
+    let mut models_today: HashMap<String, TokenTotals> = HashMap::new();
     for turn in &turns {
         let day = turn.at.with_timezone(&Local).date_naive();
         if day < first_day || day > today {
@@ -551,7 +548,7 @@ fn activity_from(conn: &Connection, now: DateTime<Local>) -> (Vec<ChatSummary>, 
             .or_default()
             .add(&turn.tokens);
         if day == today {
-            *models_today.entry(label).or_default() += turn.tokens.total();
+            models_today.entry(label).or_default().add(&turn.tokens);
         }
     }
 
@@ -560,18 +557,12 @@ fn activity_from(conn: &Connection, now: DateTime<Local>) -> (Vec<ChatSummary>, 
         let day = first_day + ChronoDuration::days(offset);
         let tokens = per_day.get(&day).copied().unwrap_or_default();
         week.add(&tokens);
-        stats.daily[offset as usize].total = tokens.total();
+        stats.daily[offset as usize] = DayTokens::new(day, &tokens);
     }
     stats.today = per_day.get(&today).copied().unwrap_or_default();
     stats.week = week;
 
-    let mut models_today: Vec<ModelTokens> = models_today
-        .into_iter()
-        .filter(|(_, total)| *total > 0)
-        .map(|(model, total)| ModelTokens { model, total })
-        .collect();
-    models_today.sort_by(|a, b| b.total.cmp(&a.total).then(a.model.cmp(&b.model)));
-    stats.models_today = models_today;
+    stats.models_today = ModelTokens::ranked(models_today);
 
     stats.days_by_model = {
         let mut rows: Vec<DayModelTokens> = per_day_model

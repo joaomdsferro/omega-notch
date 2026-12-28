@@ -136,13 +136,14 @@ counts as read. Older clients ignore the field.
   "provider": "claude_code",
   "today": { "input": 0, "output": 0, "cache_read": 0, "cache_write": 0 },
   "week":  { "input": 0, "output": 0, "cache_read": 0, "cache_write": 0 },
-  "daily": [{ "date": "2026-09-24", "total": 0 }],
-  "models_today": [{ "model": "Opus 5.5", "total": 0 }]
+  "daily": [{ "date": "2026-09-24", "total": 0, "fresh": 0 }],
+  "models_today": [{ "model": "Opus 5.5", "total": 0, "fresh": 0 }]
 }
 ```
 
 `daily` is the last seven local days, oldest first. A streamed message is
-counted once, at its final size.
+counted once, at its final size. `fresh` is `total` without cache re-reads,
+the count the card shows; an engine from before 0.0.9 does not send it.
 
 ## Dashboard history
 

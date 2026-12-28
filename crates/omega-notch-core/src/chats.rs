@@ -678,7 +678,7 @@ impl ActivityIndex {
 
         // Tokens.
         let mut per_day: HashMap<NaiveDate, TokenTotals> = HashMap::new();
-        let mut models_today: HashMap<&str, u64> = HashMap::new();
+        let mut models_today: HashMap<String, TokenTotals> = HashMap::new();
         let mut per_day_model: HashMap<(NaiveDate, &str), TokenTotals> = HashMap::new();
         for (_, transcript) in self
             .claude
@@ -696,7 +696,10 @@ impl ActivityIndex {
                         .or_default()
                         .add(tokens);
                     if *day == today {
-                        *models_today.entry(model.as_str()).or_default() += tokens.total();
+                        models_today
+                            .entry(pretty_model(model))
+                            .or_default()
+                            .add(tokens);
                     }
                 }
             }
@@ -710,27 +713,15 @@ impl ActivityIndex {
             let day = first_day + Duration::days(offset);
             let tokens = per_day.get(&day).copied().unwrap_or_default();
             week.add(&tokens);
-            daily.push(DayTokens {
-                date: day.format("%Y-%m-%d").to_string(),
-                total: tokens.total(),
-            });
+            daily.push(DayTokens::new(day, &tokens));
         }
-        let mut models_today: Vec<ModelTokens> = models_today
-            .into_iter()
-            .filter(|(_, total)| *total > 0)
-            .map(|(model, total)| ModelTokens {
-                model: pretty_model(model),
-                total,
-            })
-            .collect();
-        models_today.sort_by(|a, b| b.total.cmp(&a.total).then(a.model.cmp(&b.model)));
 
         let stats = TokenStats {
             provider: provider.clone(),
             today: per_day.get(&today).copied().unwrap_or_default(),
             week,
             daily,
-            models_today,
+            models_today: ModelTokens::ranked(models_today),
             days_by_model,
             session_days,
             session_meta,
