@@ -1026,7 +1026,7 @@ Window {
                     anchors.fill: parent
                     Stat {
                         width: parent.width / 4
-                        label: "Tokens today"
+                        label: "Tokens today, with cache"
                         value: Theme.tokens(root.tokensToday)
                         note: {
                             if (root.priorAverage <= 0) return "No earlier days to compare"
@@ -1036,7 +1036,7 @@ Window {
                     }
                     Stat {
                         width: parent.width / 4
-                        label: "Tokens · " + root.days + " days"
+                        label: "Tokens with cache · " + root.days + " days"
                         value: Theme.tokens(root.rangeTotal)
                         note: root.activeDays > 0
                               ? Theme.tokens(root.rangeTotal / root.activeDays) + " per active day · " + root.activeDays + " active"
@@ -1330,7 +1330,7 @@ Window {
             DashCard {
                 width: parent.width
                 heading: "Tokens"
-                caption: "Per day · hover a day for the breakdown"
+                caption: "Per day, cache reads included · hover a day for the breakdown"
                 trailing: DashSegmented {
                     options: [
                         { value: "tool", label: "By tool" },

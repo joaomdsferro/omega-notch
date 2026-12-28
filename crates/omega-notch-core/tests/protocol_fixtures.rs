@@ -91,10 +91,12 @@ fn stats() -> TokenStats {
         daily: vec![DayTokens {
             date: "2026-10-01".into(),
             total: 3514805,
+            fresh: 156837,
         }],
         models_today: vec![ModelTokens {
             model: "Opus 5.5".into(),
             total: 3514805,
+            fresh: 156837,
         }],
         days_by_model: vec![],
         session_days: vec![],

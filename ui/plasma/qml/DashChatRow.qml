@@ -14,7 +14,7 @@ Item {
     readonly property string kind: chat ? (chat.state || "idle") : "idle"
     readonly property bool unread: chat ? !!chat.unread : false
     readonly property bool hasAvatar: chat ? !!chat.avatar_shape : false
-    readonly property real tokens: chat && chat.tokens ? Theme.totalTokens(chat.tokens) : 0
+    readonly property real tokens: chat && chat.tokens ? Theme.freshTokens(chat.tokens) : 0
     readonly property real ctx: chat && chat.context_pct !== undefined && chat.context_pct !== null
                                 ? Number(chat.context_pct) : -1
 

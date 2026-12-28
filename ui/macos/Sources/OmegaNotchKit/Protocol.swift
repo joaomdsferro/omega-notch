@@ -127,11 +127,19 @@ public struct ChatSummary: Codable, Equatable, Sendable, Identifiable {
 public struct DayTokens: Codable, Equatable, Sendable {
   public var date: String
   public var total: Double
+  /// Without cache re-reads; an older engine does not send it.
+  public var fresh: Double?
+
+  public var shown: Double { fresh ?? total }
 }
 
 public struct ModelTokens: Codable, Equatable, Sendable {
   public var model: String
   public var total: Double
+  /// Without cache re-reads; an older engine does not send it.
+  public var fresh: Double?
+
+  public var shown: Double { fresh ?? total }
 }
 
 public struct TokenStats: Codable, Equatable, Sendable {

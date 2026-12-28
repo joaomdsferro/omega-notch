@@ -370,7 +370,7 @@ fn stats_from_events(
     let mut per_day: HashMap<NaiveDate, TokenTotals> = HashMap::new();
     let mut per_day_model: HashMap<(NaiveDate, String), TokenTotals> = HashMap::new();
     let mut per_session: HashMap<(String, NaiveDate, String), TokenTotals> = HashMap::new();
-    let mut models_today: HashMap<String, u64> = HashMap::new();
+    let mut models_today: HashMap<String, TokenTotals> = HashMap::new();
     let mut by_chat: HashMap<String, TokenTotals> = HashMap::new();
 
     for event in events {
@@ -409,7 +409,7 @@ fn stats_from_events(
                 .add(&tokens);
         }
         if day == today {
-            *models_today.entry(label).or_default() += tokens.total();
+            models_today.entry(label).or_default().add(&tokens);
         }
     }
 
@@ -419,18 +419,10 @@ fn stats_from_events(
         let day = first_day + ChronoDuration::days(offset);
         let tokens = per_day.get(&day).copied().unwrap_or_default();
         week.add(&tokens);
-        daily.push(DayTokens {
-            date: day.format("%Y-%m-%d").to_string(),
-            total: tokens.total(),
-        });
+        daily.push(DayTokens::new(day, &tokens));
     }
 
-    let mut models_today: Vec<ModelTokens> = models_today
-        .into_iter()
-        .filter(|(_, total)| *total > 0)
-        .map(|(model, total)| ModelTokens { model, total })
-        .collect();
-    models_today.sort_by(|a, b| b.total.cmp(&a.total).then(a.model.cmp(&b.model)));
+    let models_today = ModelTokens::ranked(models_today);
 
     let mut days_by_model: Vec<DayModelTokens> = per_day_model
         .into_iter()

@@ -244,7 +244,7 @@ struct TokenPanel: View {
 
   var body: some View {
     let days = stats.daily
-    let peak = max(1, days.map(\.total).max() ?? 1)
+    let peak = max(1, days.map(\.shown).max() ?? 1)
     VStack(alignment: .leading, spacing: 6 * s) {
       HStack(alignment: .firstTextBaseline) {
         Text("TOKENS TODAY")
@@ -266,7 +266,7 @@ struct TokenPanel: View {
           ForEach(Array(days.enumerated()), id: \.offset) { index, day in
             RoundedRectangle(cornerRadius: 2 * s)
               .fill(index == days.count - 1 ? Theme.text : Theme.track)
-              .frame(width: 8 * s, height: max(2 * s, 30 * s * day.total / peak))
+              .frame(width: 8 * s, height: max(2 * s, 30 * s * day.shown / peak))
           }
         }
         .frame(height: 30 * s, alignment: .bottom)
@@ -285,10 +285,10 @@ struct TokenPanel: View {
           .foregroundStyle(Theme.textTertiary)
           .lineLimit(1)
       }
-      // Model mix as shares, only when there is a mix to show.
-      let sum = stats.modelsToday.reduce(0) { $0 + $1.total }
+      // Model mix as shares of the headline, only when there is a mix to show.
+      let sum = stats.modelsToday.reduce(0) { $0 + $1.shown }
       let models = stats.modelsToday.count < 2 || sum <= 0 ? [] : stats.modelsToday.prefix(3).map {
-        "\($0.model) \(Int((100 * $0.total / sum).rounded()))%"
+        "\($0.model) \(Int((100 * $0.shown / sum).rounded()))%"
       }
       if !models.isEmpty {
         Text(models.joined(separator: "  ·  "))

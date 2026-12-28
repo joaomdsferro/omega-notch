@@ -59,6 +59,8 @@ final class ProtocolTests: XCTestCase {
     XCTAssertTrue(chat.isUnread)
 
     XCTAssertEqual(tokens.first?.modelsToday.first?.model, "Opus 5.5")
+    XCTAssertEqual(tokens.first?.modelsToday.first?.shown, 156_837)
+    XCTAssertEqual(tokens.first?.daily.first?.shown, 156_837)
     var notch = NotchConfig(raw: config)
     XCTAssertEqual(notch.edge, "right")
     XCTAssertTrue(notch.openNotchOnAlert)
