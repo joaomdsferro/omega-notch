@@ -2,7 +2,7 @@
 
 - Everything except the usage endpoints is read from local files, read-only.
 - Network requests go to each tool's own usage endpoint, with the sign-in that tool already saved;
-  on macOS, to GitHub for the update check (below); and, only when you press "Ask Claude" in the
+  to GitHub for the update check (below); and, only when you press "Ask Claude" in the
   dashboard, to Anthropic through your own `claude` command (see below). Nothing goes to a server
   of ours, because there is none.
 - On macOS, the Claude Code sign-in is read from the login Keychain through `/usr/bin/security`,
@@ -10,6 +10,10 @@
 - On macOS, the downloaded app also checks GitHub once a day for a newer release (you can switch
   that off in Settings → General). It asks before installing anything, and installs only updates
   signed with the project's key. The check sends nothing about you or your usage.
+- On Linux, the notch asks GitHub once a day which release is the latest, and tells you when there is
+  a newer one (you can switch that off in Settings → General). It downloads and installs nothing. The
+  request says only that it comes from Omega Notch. When it last checked is kept in
+  `~/.config/omega-notch/plasma.ini`.
 - The Copilot sign-in made through the notch is kept in `~/.local/share/omega-notch/copilot.json`
   (mode 600). Settings live in `~/.config/omega-notch/config.json`. On macOS both are in
   `~/Library/Application Support/omega-notch`.

@@ -31,7 +31,8 @@ Window {
         { id: "notch", label: "Notch", icon: "notch" },
         { id: "providers", label: "Providers", icon: "grid" },
         { id: "alerts", label: "Alerts", icon: "bell" },
-        { id: "appearance", label: "Appearance", icon: "appearance" }
+        { id: "appearance", label: "Appearance", icon: "appearance" },
+        { id: "general", label: "General", icon: "sliders" }
     ]
 
     // The engine's registry, with each provider's on/off state.
@@ -2015,6 +2016,53 @@ Window {
                         enabled_: Engine.alertsEnabled && Engine.soundEnabled
                         value: root.effectiveSound(Engine.soundWaiting, "message-attention")
                         onPicked: (name) => Engine.setSoundWaiting(name)
+                    }
+                }
+            }
+
+            // General
+            Card {
+                visible: root.tab === "general"
+                heading: "Updates"
+
+                FormRow {
+                    divider: false
+                    icon: "download"
+                    title: "Check for updates"
+                    hint: "Tells you when a new version is out. Installing it is up to you"
+
+                    Row {
+                        anchors.right: parent.right
+                        spacing: 12
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Updates.status
+                            color: Updates.available.length > 0 ? Theme.text : Theme.textSecondary
+                            font.pixelSize: 12
+                        }
+                        SettingsButton {
+                            visible: Updates.available.length > 0
+                            text: "View release"
+                            onClicked: Updates.openRelease()
+                        }
+                        SettingsButton {
+                            text: "Check now"
+                            enabled_: !Updates.checking
+                            onClicked: Updates.checkNow()
+                        }
+                    }
+                }
+                FormRow {
+                    icon: "refresh"
+                    title: "Check automatically"
+                    hint: "Once a day, on GitHub"
+
+                    SettingsToggle {
+                        anchors.right: parent.right
+                        checked: Updates.automatic
+                        accessibleName: "Check automatically"
+                        onToggled: (checked) => Updates.automatic = checked
                     }
                 }
             }
