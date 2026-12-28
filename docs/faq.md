@@ -33,6 +33,7 @@ Homebrew, quit it and move it to the Trash; settings stay in
 `~/Library/Application Support/omega-notch`, so delete that folder to remove everything.
 
 On Linux, run `./uninstall.sh` from the release folder, or `make uninstall` from the repository.
+It also takes the "Answer from the notch" hook out of Claude Code's settings.
 Settings stay in `~/.config/omega-notch` and `~/.local/share/omega-notch`; delete those folders to
 remove everything.
 </details>
