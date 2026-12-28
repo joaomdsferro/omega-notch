@@ -77,6 +77,7 @@ Column {
             horizontalAlignment: Text.AlignRight
             readonly property var at: root.forecast ? new Date(root.forecast.runs_out_at) : null
             visible: at !== null && !root.stale && at.getTime() > root.now
+                     && at < new Date(root.window.resets_at)
             text: at ? "At this pace, out ~" + Qt.formatTime(at, "HH:mm") : ""
             color: Theme.watch
             elide: Text.ElideRight

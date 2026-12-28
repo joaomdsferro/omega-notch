@@ -196,7 +196,8 @@ Rectangle {
                 readonly property var runsOut: {
                     const f = root.forecasts.find(f => f.label === modelData.label)
                     const at = f && root.status === "ok" ? new Date(f.runs_out_at) : null
-                    return at && at.getTime() > root.now ? at : null
+                    // The window may have moved its reset since the forecast came.
+                    return at && at.getTime() > root.now && at < new Date(modelData.resets_at) ? at : null
                 }
                 readonly property real pct: Math.max(0, Math.min(100, Number(modelData.used_pct) || 0))
                 width: parent.width
