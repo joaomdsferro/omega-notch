@@ -124,6 +124,10 @@ draft until it is published on GitHub. Then update the version and `sha256` in
 To check the build and the secrets without releasing anything, run the workflow by hand from the
 Actions tab: it is a dry run unless you untick **dry run**.
 
+The Linux app only says when a release is out: once a day it reads where `releases/latest` leads. To
+try that, start it with `OMEGA_NOTCH_UPDATE_URL` set to an address that redirects to
+`…/releases/tag/v9.9.9`.
+
 The macOS app updates itself with [Sparkle](https://sparkle-project.org). The release attaches an
 `appcast.xml` (written by `scripts/macos-appcast.sh`), and the app reads it from the latest release.
 Each update is signed with an EdDSA key: its public half is `SPARKLE_PUBLIC_KEY` in

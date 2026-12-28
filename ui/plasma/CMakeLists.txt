@@ -22,6 +22,8 @@ qt_add_executable(omega-notch-plasma
     src/focuswatcher.h
     src/notifications.cpp
     src/notifications.h
+    src/updatechecker.cpp
+    src/updatechecker.h
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

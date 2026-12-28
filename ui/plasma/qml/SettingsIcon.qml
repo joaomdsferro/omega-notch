@@ -56,6 +56,10 @@ Item {
             return ["M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3", false]
         case "message":
             return ["M7.9 20A9 9 0 1 0 4 16.1L2 22zM9.6 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.2-2.4 2.2M12 15.5h.01", false]
+        case "sliders":
+            return ["M4 7h9M19 7h1M4 17h1M11 17h9" + circle(16, 7, 3) + circle(8, 17, 3), false]
+        case "download":
+            return ["M12 3v12M7 10l5 5 5-5M4 21h16", false]
         case "eye-off":
             return ["M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.7 2.7"
                     + "M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"

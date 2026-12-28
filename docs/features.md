@@ -35,4 +35,6 @@
 - Click a ring to refresh it; hover the notch for Settings and a grip to slide it along the edge;
   right-click opens Settings
 - Only the notch takes input; the rest of the edge stays click-through
+- Tells you when a new version is out, checking GitHub once a day: on macOS it offers to install it, on
+  Linux it links to the release. Settings → General switches that off
 - A failed refresh keeps the last good numbers instead of blanking the ring
