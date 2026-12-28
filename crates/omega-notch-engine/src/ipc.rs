@@ -82,6 +82,7 @@ async fn handle_client(stream: UnixStream, store: UsageStore) -> anyhow::Result<
                         if subscribed {
                             write_msg(&mut writer, &store.snapshot().await).await?;
                             write_msg(&mut writer, &store.permissions_message(None)).await?;
+                            write_msg(&mut writer, &store.forecasts_message()).await?;
                         }
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
@@ -116,6 +117,7 @@ async fn handle_message(
             *subscribed = true;
             write_msg(writer, &store.snapshot().await).await?;
             write_msg(writer, &store.permissions_message(None)).await?;
+            write_msg(writer, &store.forecasts_message()).await?;
         }
         ClientMessage::GetSnapshot => {
             write_msg(writer, &store.snapshot().await).await?;

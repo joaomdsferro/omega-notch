@@ -6,6 +6,8 @@ Column {
     id: root
 
     property var window
+    // Set when the recent pace empties it before the reset.
+    property var forecast: null
     property real now: Date.now()
     property real scale_: 1.0
     property bool stale: false
@@ -57,10 +59,29 @@ Column {
         }
     }
 
-    Text {
-        text: Math.round(root.pct) + "% used"
-        color: Theme.textSecondary
-        font.pixelSize: 11 * root.scale_
-        font.features: { "tnum": 1 }
+    Item {
+        width: parent.width
+        height: used.implicitHeight
+
+        Text {
+            id: used
+            text: Math.round(root.pct) + "% used"
+            color: Theme.textSecondary
+            font.pixelSize: 11 * root.scale_
+            font.features: { "tnum": 1 }
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.left: used.right
+            anchors.leftMargin: 8 * root.scale_
+            horizontalAlignment: Text.AlignRight
+            readonly property var at: root.forecast ? new Date(root.forecast.runs_out_at) : null
+            visible: at !== null && !root.stale && at.getTime() > root.now
+            text: at ? "At this pace, out ~" + Qt.formatTime(at, "HH:mm") : ""
+            color: Theme.watch
+            elide: Text.ElideRight
+            font.pixelSize: 11 * root.scale_
+            font.features: { "tnum": 1 }
+        }
     }
 }

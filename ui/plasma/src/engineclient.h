@@ -81,6 +81,8 @@ class EngineClient : public QObject
     Q_PROPERTY(QVariantList notchProviders READ notchProviders NOTIFY configChanged)
     // Ids the user starred; the notch prefers them over idle providers.
     Q_PROPERTY(QStringList favorites READ favorites NOTIFY configChanged)
+    // Limits set to run out before they reset, at their recent pace.
+    Q_PROPERTY(QVariantList forecasts READ forecasts NOTIFY forecastsChanged)
     // What Claude Code sessions ask leave to do, oldest first, whether they
     // ask here at all, and why switching that did not work.
     Q_PROPERTY(QVariantList permissions READ permissions NOTIFY permissionsChanged)
@@ -106,6 +108,7 @@ public:
     QVariantList sessions() const { return m_sessions; }
     QVariantList chats() const { return m_chats; }
     QVariantList tokens() const { return m_tokens; }
+    QVariantList forecasts() const { return m_forecasts; }
     QVariantList permissions() const { return m_permissions; }
     bool answersPermissions() const { return m_answersPermissions; }
     QString permissionsError() const { return m_permissionsError; }
@@ -241,6 +244,7 @@ signals:
     void readingsChanged();
     void sessionsChanged();
     void activityChanged();
+    void forecastsChanged();
     void permissionsChanged();
     void dashboardChanged();
     void configChanged();
@@ -286,6 +290,7 @@ private:
     QVariantList m_sessions;
     QVariantList m_chats;
     QVariantList m_tokens;
+    QVariantList m_forecasts;
     QVariantList m_permissions;
     bool m_answersPermissions = false;
     QString m_permissionsError;

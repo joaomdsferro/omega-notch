@@ -50,6 +50,8 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `session_updated` | `session` |
 | `session_finished` | `session` |
 | `session_waiting` | `session` |
+| `forecasts_updated` | `forecasts` |
+| `limit_ahead` | `forecast` |
 | `permissions_updated` | `enabled`, `requests`, `error?` |
 | `limit_reached` | `limit` |
 | `config_updated` | `config` |
@@ -64,6 +66,15 @@ window. `pids` is the session's process and its parents, nearest first; the
 first one that is an app owns the window. `hints` are words its title may
 carry, best first. `tty` is the session's terminal (`/dev/ttys003`), for
 picking the tab. Other clients ignore it.
+
+`forecasts_updated` (v6) lists every limit that, at its pace over the last 45
+minutes, runs out before it resets: `provider`, `display_name`, `label` (the
+window's name), `runs_out_at` and `resets_at`. It is an estimate, made only
+from enough fresh readings and at most 5 hours ahead. It follows the snapshot
+that answers `subscribe` and is sent again on every change. `limit_ahead`
+carries one of them, once per window, when at least half is used and it runs
+out within the hour; `alerts.limits` and muted providers silence it. Older
+clients ignore both, and so does the macOS app for now.
 
 `permissions_updated` (v6) lists every Claude Code permission request waiting
 for an answer, oldest first. It follows the snapshot that answers `subscribe`
