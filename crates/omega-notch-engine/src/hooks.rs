@@ -2,22 +2,23 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use omega_notch_core::permissions;
 use omega_notch_core::sessions;
 use omega_notch_core::UsageStore;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
-const PORT: u16 = 17337;
-
 pub async fn serve_hooks(store: UsageStore) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/hooks/session", post(session_hook))
+        .route("/hooks/permission", post(permission_hook))
         .with_state(store);
 
     // Localhost only — Claude Code hooks / helpers post here.
-    let listener = TcpListener::bind(("127.0.0.1", PORT)).await?;
-    tracing::info!("hook HTTP on http://127.0.0.1:{PORT}");
+    let port = permissions::hook_port();
+    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
+    tracing::info!("hook HTTP on http://127.0.0.1:{port}");
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -33,6 +34,26 @@ async fn session_hook(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// Waits for the notch's answer. An empty object is no decision: the prompt in
+/// the terminal, there all along, settles it.
+async fn permission_hook(
+    State(store): State<UsageStore>,
+    headers: HeaderMap,
+    body: String,
+) -> Result<Json<Value>, StatusCode> {
+    check_local_client(&headers)?;
+    let request = permissions::parse_request(&body, chrono::Utc::now())
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let answer = match request {
+        Some(request) => store.ask_permission(request).await,
+        None => None,
+    };
+    Ok(Json(answer.map_or_else(
+        || json!({}),
+        |answer| answer.to_hook_output(),
+    )))
+}
+
 /// Hooks come from local tools such as curl, never from a browser. Listening
 /// on 127.0.0.1 does not keep web pages out: any page can send a "simple"
 /// cross-origin POST, and DNS rebinding can make one same-origin. So:
@@ -45,7 +66,8 @@ fn check_local_client(headers: &HeaderMap) -> Result<(), StatusCode> {
         return Err(StatusCode::FORBIDDEN);
     }
     let host = headers.get(header::HOST).and_then(|h| h.to_str().ok());
-    let local_hosts = [format!("127.0.0.1:{PORT}"), format!("localhost:{PORT}")];
+    let port = permissions::hook_port();
+    let local_hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
     if !host.is_some_and(|h| local_hosts.iter().any(|l| l.eq_ignore_ascii_case(h))) {
         return Err(StatusCode::FORBIDDEN);
     }

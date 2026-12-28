@@ -37,6 +37,7 @@ To run a second instance next to an installed one, give it its own socket:
 
 ```sh
 export OMEGA_NOTCH_SOCKET=$XDG_RUNTIME_DIR/omega-notch-dev.sock
+export OMEGA_NOTCH_HOOK_PORT=17338
 ./target/release/omega-notch-engine serve &
 OMEGA_NOTCH_PREVIEW=claude_code ./ui/plasma/build/omega-notch-plasma
 ```

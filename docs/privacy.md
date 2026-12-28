@@ -30,4 +30,8 @@
   only numbers: totals, ratios, models, cost per day and the dearest sessions as S1, S2… No title,
   folder, project name or chat text. It runs with no tools and does not save a session. Nothing is
   sent unless you press it.
+- "Answer from the notch" (Linux, off by default, in Settings → General) adds a hook to
+  `~/.claude/settings.json`, and takes it out when you switch it off. Claude Code then sends each
+  permission request, with the command or edit it is about, to the engine on your computer. It is
+  held in memory until it is answered, and is not stored, logged or sent anywhere.
 - The hook server listens on `127.0.0.1` only.

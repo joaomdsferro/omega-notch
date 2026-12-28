@@ -40,6 +40,7 @@ qt_add_qml_module(omega-notch-plasma
         qml/ProviderGlyph.qml
         qml/BotAvatar.qml
         qml/DetailCard.qml
+        qml/PermissionPanel.qml
         qml/UsageRow.qml
         qml/TokenPanel.qml
         qml/ChatRow.qml

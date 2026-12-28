@@ -41,3 +41,24 @@ curl -sS -X POST http://127.0.0.1:17337/hooks/session \
   -H 'content-type: application/json' \
   -d '{"provider":"claude_code","kind":"busy","label":"working"}'
 ```
+
+## Answering permission requests
+
+Settings → General → "Answer from the notch" (Linux) adds this for you, and removes it when
+switched off:
+
+```json
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "http", "url": "http://127.0.0.1:17337/hooks/permission", "timeout": 3600 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+If the engine is not running, or no notch is connected, the prompt in the terminal works as usual.

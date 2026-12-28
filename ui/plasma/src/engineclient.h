@@ -81,6 +81,11 @@ class EngineClient : public QObject
     Q_PROPERTY(QVariantList notchProviders READ notchProviders NOTIFY configChanged)
     // Ids the user starred; the notch prefers them over idle providers.
     Q_PROPERTY(QStringList favorites READ favorites NOTIFY configChanged)
+    // What Claude Code sessions ask leave to do, oldest first, whether they
+    // ask here at all, and why switching that did not work.
+    Q_PROPERTY(QVariantList permissions READ permissions NOTIFY permissionsChanged)
+    Q_PROPERTY(bool answersPermissions READ answersPermissions NOTIFY permissionsChanged)
+    Q_PROPERTY(QString permissionsError READ permissionsError NOTIFY permissionsChanged)
     // {state: ""|starting|pending|signed_in|failed, user_code, verification_uri, message}
     Q_PROPERTY(QVariantMap copilotLogin READ copilotLogin NOTIFY copilotLoginChanged)
     Q_PROPERTY(bool peekOpen READ peekOpen NOTIFY peekOpenChanged)
@@ -101,6 +106,9 @@ public:
     QVariantList sessions() const { return m_sessions; }
     QVariantList chats() const { return m_chats; }
     QVariantList tokens() const { return m_tokens; }
+    QVariantList permissions() const { return m_permissions; }
+    bool answersPermissions() const { return m_answersPermissions; }
+    QString permissionsError() const { return m_permissionsError; }
     QVariantList dashboardPoints() const { return m_dashboardPoints; }
     QVariantList dashboardCosts() const { return m_dashboardCosts; }
     QVariantList dashboardModels() const { return m_dashboardModels; }
@@ -219,6 +227,8 @@ public:
     Q_INVOKABLE void openChat(const QVariantMap &chat);
     // Marks these chats read without opening them ("Mark all read").
     Q_INVOKABLE void markRead(const QVariantList &chats);
+    Q_INVOKABLE void answerPermission(const QString &id, bool allow);
+    Q_INVOKABLE void setAnswersPermissions(bool enabled);
     // Ids of the live chats that finished while you were away.
     QStringList unreadLiveChats() const;
     // The window in front: a finished chat it shows counts as read.
@@ -231,6 +241,7 @@ signals:
     void readingsChanged();
     void sessionsChanged();
     void activityChanged();
+    void permissionsChanged();
     void dashboardChanged();
     void configChanged();
     void screensChanged();
@@ -275,6 +286,9 @@ private:
     QVariantList m_sessions;
     QVariantList m_chats;
     QVariantList m_tokens;
+    QVariantList m_permissions;
+    bool m_answersPermissions = false;
+    QString m_permissionsError;
     QVariantList m_dashboardPoints;
     QVariantList m_dashboardCosts;
     QVariantList m_dashboardModels;

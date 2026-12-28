@@ -2023,6 +2023,35 @@ Window {
             // General
             Card {
                 visible: root.tab === "general"
+                heading: "Claude Code"
+
+                FormRow {
+                    divider: false
+                    icon: "check-circle"
+                    title: "Answer from the notch"
+                    hint: "Allow or deny what Claude asks to do, from its card. The terminal still asks too. Adds a hook to ~/.claude/settings.json; switching this off takes it out"
+
+                    SettingsToggle {
+                        anchors.right: parent.right
+                        enabled_: Engine.connected
+                        checked: Engine.answersPermissions
+                        accessibleName: "Answer Claude Code's permission requests from the notch"
+                        onToggled: (checked) => Engine.setAnswersPermissions(checked)
+                    }
+                }
+                Text {
+                    width: parent.width
+                    visible: text.length > 0
+                    text: Engine.permissionsError
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.critical
+                    font.pixelSize: 12
+                    bottomPadding: 10
+                }
+            }
+            Card {
+                visible: root.tab === "general"
                 heading: "Updates"
 
                 FormRow {

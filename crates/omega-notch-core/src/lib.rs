@@ -13,6 +13,7 @@ pub mod limits;
 mod memo;
 pub mod opencode;
 pub mod paths;
+pub mod permissions;
 pub mod platform;
 pub mod pricing;
 pub mod protocol;

@@ -563,6 +563,29 @@ pub struct ChatRef {
     pub id: String,
 }
 
+/// Something a Claude Code session asks leave to do (v6, additive; see
+/// `permissions.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PermissionRequest {
+    pub id: String,
+    pub provider: ProviderId,
+    /// The chat's id.
+    pub session_id: String,
+    /// Folder name it runs in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    pub tool: String,
+    /// What Claude says it is for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The command, the edit, or the tool's input; plain text.
+    pub detail: String,
+    /// `detail` is all of it. When it is not, the engine takes a denial but
+    /// not an approval.
+    pub whole: bool,
+    pub requested_at: DateTime<Utc>,
+}
+
 /// The most chats one `mark_read` marks; the rest are ignored. Far above
 /// what a card or the dashboard lists. The engine also heeds only chats it
 /// lists as unread.
@@ -610,6 +633,17 @@ pub enum ClientMessage {
     /// The engine heeds at most `MARK_READ_MAX` of them.
     MarkRead {
         chats: Vec<ChatRef>,
+    },
+    /// Allows or denies a request from `permissions_updated`. One already
+    /// settled is ignored.
+    AnswerPermission {
+        id: String,
+        allow: bool,
+    },
+    /// Switches answering from the notch on or off, by adding the hook to
+    /// Claude Code's settings or taking it out.
+    SetAnswerPermissions {
+        enabled: bool,
     },
     /// Dashboard history + cost estimates (v3). `days` clamps to 7..=90.
     GetDashboard {
@@ -699,6 +733,16 @@ pub enum ServerMessage {
     },
     SessionWaiting {
         session: SessionState,
+    },
+    /// Every permission request waiting for an answer, oldest first, and
+    /// whether they come here at all (v6, additive). Sent after each snapshot
+    /// asked for and whenever it changes.
+    PermissionsUpdated {
+        enabled: bool,
+        requests: Vec<PermissionRequest>,
+        /// Why switching it on or off did not work.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     /// A usage threshold passed (v5, additive).
     LimitReached {
