@@ -1,7 +1,10 @@
-use axum::extract::State;
+use std::collections::HashMap;
+
+use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use omega_notch_core::paths;
 use omega_notch_core::permissions;
 use omega_notch_core::sessions;
 use omega_notch_core::UsageStore;
@@ -13,12 +16,13 @@ pub async fn serve_hooks(store: UsageStore) -> anyhow::Result<()> {
         .route("/health", get(|| async { "ok" }))
         .route("/hooks/session", post(session_hook))
         .route("/hooks/permission", post(permission_hook))
-        .with_state(store);
+        .with_state(store.clone());
 
     // Localhost only — Claude Code hooks / helpers post here.
     let port = permissions::hook_port();
     let listener = TcpListener::bind(("127.0.0.1", port)).await?;
     tracing::info!("hook HTTP on http://127.0.0.1:{port}");
+    store.set_hooks_listening();
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -38,10 +42,16 @@ async fn session_hook(
 /// the terminal, there all along, settles it.
 async fn permission_hook(
     State(store): State<UsageStore>,
+    Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
     body: String,
 ) -> Result<Json<Value>, StatusCode> {
     check_local_client(&headers)?;
+    let key = permissions::hook_key(&paths::hook_key_file())
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if query.get("key") != Some(&key) {
+        return Err(StatusCode::FORBIDDEN);
+    }
     let request = permissions::parse_request(&body, chrono::Utc::now())
         .map_err(|_| StatusCode::BAD_REQUEST)?;
     let answer = match request {
@@ -95,15 +105,19 @@ mod tests {
         map
     }
 
+    fn local(host: &str) -> String {
+        format!("{host}:{}", permissions::hook_port())
+    }
+
     #[test]
     fn accepts_curl_from_the_hook_script() {
         let h = headers(&[
-            (header::HOST, "127.0.0.1:17337"),
+            (header::HOST, &local("127.0.0.1")),
             (header::CONTENT_TYPE, "application/json"),
         ]);
         assert_eq!(check_local_client(&h), Ok(()));
         let h = headers(&[
-            (header::HOST, "localhost:17337"),
+            (header::HOST, &local("localhost")),
             (header::CONTENT_TYPE, "Application/JSON; charset=utf-8"),
         ]);
         assert_eq!(check_local_client(&h), Ok(()));
@@ -112,13 +126,13 @@ mod tests {
     #[test]
     fn rejects_web_pages() {
         let h = headers(&[
-            (header::HOST, "127.0.0.1:17337"),
+            (header::HOST, &local("127.0.0.1")),
             (header::CONTENT_TYPE, "application/json"),
             (header::ORIGIN, "https://evil.example"),
         ]);
         assert_eq!(check_local_client(&h), Err(StatusCode::FORBIDDEN));
         let h = headers(&[
-            (header::HOST, "127.0.0.1:17337"),
+            (header::HOST, &local("127.0.0.1")),
             (header::CONTENT_TYPE, "application/json"),
             (header::ORIGIN, "null"),
         ]);
@@ -128,7 +142,7 @@ mod tests {
     #[test]
     fn rejects_rebound_hosts() {
         let h = headers(&[
-            (header::HOST, "evil.example:17337"),
+            (header::HOST, &local("evil.example")),
             (header::CONTENT_TYPE, "application/json"),
         ]);
         assert_eq!(check_local_client(&h), Err(StatusCode::FORBIDDEN));
@@ -144,7 +158,7 @@ mod tests {
             "multipart/form-data",
         ] {
             let h = headers(&[
-                (header::HOST, "127.0.0.1:17337"),
+                (header::HOST, &local("127.0.0.1")),
                 (header::CONTENT_TYPE, ct),
             ]);
             assert_eq!(
@@ -152,7 +166,7 @@ mod tests {
                 Err(StatusCode::UNSUPPORTED_MEDIA_TYPE)
             );
         }
-        let h = headers(&[(header::HOST, "127.0.0.1:17337")]);
+        let h = headers(&[(header::HOST, &local("127.0.0.1"))]);
         assert_eq!(
             check_local_client(&h),
             Err(StatusCode::UNSUPPORTED_MEDIA_TYPE)

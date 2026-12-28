@@ -27,9 +27,39 @@ pub fn hook_port() -> u16 {
         .unwrap_or(17337)
 }
 
-/// Where the hook posts; also how ours is told from the user's own hooks.
-fn hook_url() -> String {
+fn hook_base() -> String {
     format!("http://127.0.0.1:{}/hooks/permission", hook_port())
+}
+
+/// Where the hook posts. The key says the request comes from this user's
+/// Claude Code: any account on the computer can reach the port.
+pub fn hook_url(key: &str) -> String {
+    format!("{}?key={key}", hook_base())
+}
+
+/// The key kept at `path`, made on first use and readable only by its owner.
+pub fn hook_key(path: &Path) -> anyhow::Result<String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let read = || {
+        let key = std::fs::read_to_string(path).unwrap_or_default();
+        let key = key.trim();
+        (key.len() >= 32).then(|| key.to_string())
+    };
+    if let Some(key) = read() {
+        return Ok(key);
+    }
+    let key = uuid::Uuid::new_v4().simple().to_string();
+    let _ = std::fs::remove_file(path);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .and_then(|mut file| file.write_all(key.as_bytes()))
+        .context("could not save the hook's key")?;
+    Ok(key)
 }
 
 const EVENT: &str = "PermissionRequest";
@@ -110,8 +140,13 @@ pub fn parse_request(body: &str, now: DateTime<Utc>) -> anyhow::Result<Option<Pe
 /// Everything the tool was given, the part that matters most first.
 fn detail(tool: &str, input: &Map<String, Value>) -> String {
     let text = |key: &str| input.get(key).and_then(Value::as_str).unwrap_or_default();
+    // Split on the newline alone, so that one missing at the end, or a
+    // carriage return, still shows as a difference.
     let prefixed = |mark: &str, body: &str| {
-        body.lines()
+        if body.is_empty() {
+            return String::new();
+        }
+        body.split('\n')
             .map(|line| format!("{mark} {line}"))
             .collect::<Vec<_>>()
             .join("\n")
@@ -242,14 +277,24 @@ impl Permissions {
     }
 }
 
+/// Ours whatever its key: an old one is replaced, not left beside the new.
 fn is_ours(hook: &Value) -> bool {
-    hook.get("url").and_then(Value::as_str) == Some(hook_url().as_str())
+    hook.get("url")
+        .and_then(Value::as_str)
+        .is_some_and(|url| url.split('?').next() == Some(hook_base().as_str()))
 }
 
 fn read_settings(path: &Path) -> anyhow::Result<Map<String, Value>> {
     let raw = match std::fs::read_to_string(path) {
         Ok(raw) => raw,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            // A link to nowhere: writing would put a file in its place.
+            anyhow::ensure!(
+                !path.is_symlink(),
+                "Claude Code's settings.json is a link to a file that is not there"
+            );
+            return Ok(Map::new());
+        }
         Err(err) => return Err(err).context("could not read Claude Code's settings"),
     };
     if raw.trim().is_empty() {
@@ -258,32 +303,41 @@ fn read_settings(path: &Path) -> anyhow::Result<Map<String, Value>> {
     serde_json::from_str(&raw).context("Claude Code's settings.json is not a valid JSON object")
 }
 
-/// Whether Claude Code's settings send permission requests here.
-pub fn hook_installed(path: &Path) -> bool {
+fn our_hooks(settings: &Map<String, Value>) -> impl Iterator<Item = &Value> {
+    settings
+        .get("hooks")
+        .and_then(|hooks| hooks.get(EVENT))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|group| group.get("hooks").and_then(Value::as_array))
+        .flatten()
+        .filter(|hook| is_ours(hook))
+}
+
+/// Whether Claude Code's settings send permission requests to `url`.
+pub fn hook_installed(path: &Path, url: &str) -> bool {
     read_settings(path).is_ok_and(|settings| {
-        settings
-            .get("hooks")
-            .and_then(|hooks| hooks.get(EVENT))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|group| group.get("hooks").and_then(Value::as_array))
-            .flatten()
-            .any(is_ours)
+        let found = our_hooks(&settings).any(|h| h.get("url").and_then(Value::as_str) == Some(url));
+        found
     })
 }
 
 /// Adds the hook to Claude Code's settings, or takes it out, leaving
 /// everything else in the file as it was.
-pub fn set_hook(path: &Path, on: bool) -> anyhow::Result<()> {
-    if hook_installed(path) == on {
-        // Also the way out for a file that cannot be read.
-        read_settings(path)?;
+pub fn set_hook(path: &Path, url: &str, on: bool) -> anyhow::Result<()> {
+    let mut settings = read_settings(path)?;
+    if on && hook_installed(path, url) {
         return Ok(());
     }
-    let mut settings = read_settings(path)?;
-    let shape = || anyhow::anyhow!("the hooks in Claude Code's settings are not in a known shape");
+    if our_hooks(&settings).next().is_some() {
+        remove_ours(&mut settings);
+    } else if !on {
+        return Ok(());
+    }
     if on {
+        let shape =
+            || anyhow::anyhow!("the hooks in Claude Code's settings are not in a known shape");
         let groups = settings
             .entry("hooks")
             .or_insert_with(|| json!({}))
@@ -294,34 +348,34 @@ pub fn set_hook(path: &Path, on: bool) -> anyhow::Result<()> {
             .as_array_mut()
             .ok_or_else(shape)?;
         groups.push(json!({
-            "hooks": [{ "type": "http", "url": hook_url(), "timeout": HOOK_TIMEOUT }]
+            "hooks": [{ "type": "http", "url": url, "timeout": HOOK_TIMEOUT }]
         }));
-    } else {
-        let hooks = settings
-            .get_mut("hooks")
-            .and_then(Value::as_object_mut)
-            .ok_or_else(shape)?;
-        let groups = hooks
-            .get_mut(EVENT)
-            .and_then(Value::as_array_mut)
-            .ok_or_else(shape)?;
-        // Only groups emptied by this go; the user's own stay, even empty.
-        groups.retain_mut(|group| {
-            let Some(list) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
-                return true;
-            };
-            let before = list.len();
-            list.retain(|hook| !is_ours(hook));
-            list.len() == before || !list.is_empty()
-        });
-        if groups.is_empty() {
-            hooks.shift_remove(EVENT);
-        }
-        if hooks.is_empty() {
-            settings.shift_remove("hooks");
-        }
     }
     write_settings(path, &settings)
+}
+
+fn remove_ours(settings: &mut Map<String, Value>) {
+    let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let Some(groups) = hooks.get_mut(EVENT).and_then(Value::as_array_mut) else {
+        return;
+    };
+    // Only groups emptied by this go; the user's own stay, even empty.
+    groups.retain_mut(|group| {
+        let Some(list) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
+            return true;
+        };
+        let before = list.len();
+        list.retain(|hook| !is_ours(hook));
+        list.len() == before || !list.is_empty()
+    });
+    if groups.is_empty() {
+        hooks.shift_remove(EVENT);
+    }
+    if hooks.is_empty() {
+        settings.shift_remove("hooks");
+    }
 }
 
 /// Written beside the file, then moved over it, so Claude Code never reads
@@ -332,9 +386,10 @@ fn write_settings(path: &Path, settings: &Map<String, Value>) -> anyhow::Result<
 
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mode = std::fs::metadata(&target).map_or(0o600, |meta| meta.permissions().mode() & 0o777);
-    let tmp = target.with_extension(format!("json.omega-{}", std::process::id()));
+    let tmp = target.with_extension(format!("json.omega-{}", uuid::Uuid::new_v4().simple()));
     let mut raw = serde_json::to_string_pretty(settings)?;
     raw.push('\n');
+    // The name is this call's own, so removing it below is safe.
     let written = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -393,6 +448,32 @@ mod tests {
             json!({ "to": "a@b.c", "description": "hi" }),
         );
         assert_eq!(r.detail, "to: a@b.c\ndescription: hi");
+    }
+
+    #[test]
+    fn line_endings_show_in_an_edit() {
+        let edit = |old: &str, new: &str| {
+            request(
+                "Edit",
+                json!({ "file_path": "/a", "old_string": old, "new_string": new }),
+            )
+            .detail
+        };
+        assert_eq!(edit("x\n", "x"), "/a\n- x\n- \n+ x");
+        assert_eq!(edit("x\r\ny", "x\ny"), "/a\n- x\\u{000D}\n- y\n+ x\n+ y");
+        assert_eq!(edit("x", ""), "/a\n- x");
+    }
+
+    #[test]
+    fn the_key_is_made_once_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::env::temp_dir().join(format!("omega-key-{}", uuid::Uuid::new_v4()));
+        let key = hook_key(&path).unwrap();
+        assert_eq!(key.len(), 32);
+        assert_eq!(hook_key(&path).unwrap(), key);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
@@ -460,6 +541,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omega-hook-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.json");
+        let url = hook_url("one");
         let original = serde_json::to_string_pretty(&json!({
             "zeta": 1,
             "hooks": {
@@ -472,28 +554,39 @@ mod tests {
             + "\n";
         std::fs::write(&path, &original).unwrap();
 
-        set_hook(&path, true).unwrap();
-        assert!(hook_installed(&path));
-        set_hook(&path, true).unwrap();
+        set_hook(&path, &url, true).unwrap();
+        assert!(hook_installed(&path, &url));
+        set_hook(&path, &url, true).unwrap();
         assert_eq!(
             std::fs::read_to_string(&path)
                 .unwrap()
-                .matches(&hook_url())
+                .matches(&hook_base())
                 .count(),
             1
         );
-        set_hook(&path, false).unwrap();
+        // Another key takes the old one's place.
+        let other = hook_url("two");
+        assert!(!hook_installed(&path, &other));
+        set_hook(&path, &other, true).unwrap();
+        assert!(hook_installed(&path, &other) && !hook_installed(&path, &url));
+        set_hook(&path, &url, false).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
 
         // A file it cannot read is left alone.
         std::fs::write(&path, "{ // mine\n}").unwrap();
-        assert!(set_hook(&path, true).is_err());
+        assert!(set_hook(&path, &url, true).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ // mine\n}");
+
+        // Nor is a link to nowhere replaced.
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(dir.join("gone.json"), &link).unwrap();
+        assert!(set_hook(&link, &url, true).is_err());
+        assert!(link.is_symlink());
 
         // From nothing, and back to an empty object.
         std::fs::remove_file(&path).unwrap();
-        set_hook(&path, true).unwrap();
-        set_hook(&path, false).unwrap();
+        set_hook(&path, &url, true).unwrap();
+        set_hook(&path, &url, false).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}\n");
         std::fs::remove_dir_all(&dir).unwrap();
     }

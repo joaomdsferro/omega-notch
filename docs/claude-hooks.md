@@ -53,7 +53,7 @@ switched off:
     "PermissionRequest": [
       {
         "hooks": [
-          { "type": "http", "url": "http://127.0.0.1:17337/hooks/permission", "timeout": 3600 }
+          { "type": "http", "url": "http://127.0.0.1:17337/hooks/permission?key=…", "timeout": 3600 }
         ]
       }
     ]
@@ -61,4 +61,5 @@ switched off:
 }
 ```
 
+The key is made for you, in `~/.local/share/omega-notch/hook-key`.
 If the engine is not running, or no notch is connected, the prompt in the terminal works as usual.

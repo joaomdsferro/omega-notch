@@ -241,6 +241,11 @@ pub fn kilo_auth() -> PathBuf {
     home().join(".local/share/kilo/auth.json")
 }
 
+/// Proves a permission request comes from this user's own Claude Code.
+pub fn hook_key_file() -> PathBuf {
+    app_data_dir().join("hook-key")
+}
+
 /// Claude Code's settings file, where a GLM Coding Plan key is often pointed
 /// at a Z.ai base URL.
 pub fn claude_settings() -> PathBuf {

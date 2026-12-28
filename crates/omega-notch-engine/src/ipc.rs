@@ -121,6 +121,8 @@ async fn handle_message(
         }
         ClientMessage::GetSnapshot => {
             write_msg(writer, &store.snapshot().await).await?;
+            write_msg(writer, &store.permissions_message(None)).await?;
+            write_msg(writer, &store.forecasts_message()).await?;
         }
         ClientMessage::Refresh { provider } => {
             if let Some(id) = provider {

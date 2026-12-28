@@ -70,15 +70,14 @@ picking the tab. Other clients ignore it.
 `forecasts_updated` (v6) lists every limit that, at its pace over the last 45
 minutes, runs out before it resets: `provider`, `display_name`, `label` (the
 window's name), `runs_out_at` and `resets_at`. It is an estimate, made only
-from enough fresh readings and at most 5 hours ahead. It follows the snapshot
-that answers `subscribe` and is sent again on every change. `limit_ahead`
+from enough fresh readings and at most 5 hours ahead. It follows each
+snapshot asked for and is sent again on every change. `limit_ahead`
 carries one of them, once per window, when at least half is used and it runs
 out within the hour; `alerts.limits` and muted providers silence it. Older
 clients ignore both, and so does the macOS app for now.
 
 `permissions_updated` (v6) lists every Claude Code permission request waiting
-for an answer, oldest first. It follows the snapshot that answers `subscribe`
-and is sent again on every change. Each has `id`, `provider`, `session_id`,
+for an answer, oldest first. It follows each snapshot asked for and is sent again on every change. Each has `id`, `provider`, `session_id`,
 `project?`, `tool`, `description?`, `detail` (plain text: the command, the edit
 or the tool's input, with hidden characters spelled out), `whole` and
 `requested_at`. When `whole` is false `detail` was cut, and the engine takes a
