@@ -187,7 +187,12 @@ fn group_windows(group: Group) -> Vec<UsageWindow> {
     buckets
         .into_iter()
         .filter_map(|bucket| {
-            let used_pct = ((1.0 - bucket.remaining_fraction?) * 100.0).clamp(0.0, 100.0);
+            // The CLI leaves empty fields out, and nothing remaining is one: a
+            // window with a reset but no fraction is used up, not unknown.
+            let remaining = bucket
+                .remaining_fraction
+                .or(bucket.reset_time.map(|_| 0.0))?;
+            let used_pct = ((1.0 - remaining) * 100.0).clamp(0.0, 100.0);
             let limit = match bucket.window.as_str() {
                 "5h" => "5-hour limit",
                 "weekly" => "weekly limit",
@@ -260,6 +265,24 @@ mod tests {
         let reading = parse_usage(&reply(0.9, 0.9, 0.2), "").unwrap();
         assert_eq!(labels(&reading)[0], "Claude and GPT 5-hour limit");
         assert_eq!(labels(&reading)[2], "Gemini 5-hour limit");
+    }
+
+    #[test]
+    fn a_missing_fraction_is_used_up_only_with_a_reset() {
+        let json = reply(0.75, 0.4, 0.5)
+            .replace(r#""remaining_fraction":0.4,"#, "")
+            .replace(r#","remaining_fraction":0.5"#, "");
+        let reading = parse_usage(&json, "").unwrap();
+        assert_eq!(
+            labels(&reading),
+            [
+                "Gemini 5-hour limit",
+                "Gemini weekly limit",
+                "Claude and GPT weekly limit",
+            ]
+        );
+        assert_eq!(reading.windows[0].used_pct, 100.0);
+        assert!(reading.windows[0].resets_at.is_some());
     }
 
     #[test]
