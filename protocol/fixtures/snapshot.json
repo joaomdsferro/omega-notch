@@ -100,6 +100,7 @@
     "accent": "plasma",
     "providers": {
       "amp": true,
+      "antigravity": true,
       "apify": true,
       "claude_code": true,
       "claude_desktop": true,

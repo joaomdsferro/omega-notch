@@ -26,6 +26,7 @@ impl ProviderId {
     /// The opencode TUI; whichever sub-provider it is signed in to shows in
     /// the chats' model labels.
     pub const OpenCode: Self = Self(Cow::Borrowed("opencode"));
+    pub const Antigravity: Self = Self(Cow::Borrowed("antigravity"));
     pub const Kimi: Self = Self(Cow::Borrowed("kimi"));
     pub const Grok: Self = Self(Cow::Borrowed("grok"));
     pub const Amp: Self = Self(Cow::Borrowed("amp"));
@@ -57,6 +58,7 @@ impl ProviderId {
             "grok_bot" => "Grok Bot",
             "codex" => "Codex",
             "opencode" => "OpenCode",
+            "antigravity" => "Antigravity",
             "kimi" => "Kimi",
             "grok" => "Grok",
             "amp" => "Amp",

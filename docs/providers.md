@@ -11,6 +11,7 @@ Where each tool's numbers come from. Everything except the usage endpoints is re
 | **Codex** | `wham/usage` endpoint (5h + weekly, or monthly on Free) with the ChatGPT sign-in from `~/.codex/auth.json` | — | `~/.codex/session_index.jsonl` + rollout `session_meta` / `turn_context` (incl. model) | — |
 | **OpenCode** | the sub-provider's own limits when known (Anthropic, GitHub Copilot); its local data otherwise | — | `~/.local/share/opencode/opencode.db` (model per session) | the same database, last 7 days |
 | **Grok Bot** | `GetSandUsageStatus` on Cursor's dashboard API (weekly included usage), with your Cursor sign-in | the roster's last activity vs your last look (best effort: working until a reply becomes unread) | the sand store's bot roster (`~/.config/Grok Bot/sand-client-persistence`), name, last message and unread mark per bot | — |
+| **Antigravity** | `agy usage --output-format json` (5h + weekly, for Gemini and for the Claude and GPT models), at most every 2 minutes | — | — | — |
 | **Kimi** | `api.kimi.com/coding/v1/usages` with the Kimi Code CLI's OAuth session (`~/.kimi-code/credentials/kimi-code.json`) | — | — | — |
 | **Grok** | `cli-chat-proxy.grok.com` credits, with Grok CLI's `~/.grok/auth.json` (renewed in memory) | — | — | — |
 | **Amp** | `ampcode.com/api/internal` balance, with the Amp CLI's key (`~/.local/share/amp/secrets.json`) | — | — | — |
@@ -40,6 +41,9 @@ client already saved is picked up as well: `~/.config/github-copilot/apps.json` 
 
 Codex's ring uses the ChatGPT sign-in Codex already saved in `~/.codex/auth.json` (or `$CODEX_HOME`),
 read-only. Codex refreshes that token itself; if it has expired, opening Codex once brings the ring back.
+
+Antigravity's ring asks its CLI, `agy`, which has to be installed and signed in; the Antigravity app
+on its own is not enough. The models with the most used limit come first.
 
 OpenCode's data lives in `~/.local/share/opencode/opencode.db`, read-only: its sessions, the model each
 turn ran on, and token counts. The ring follows the sub-provider of your latest session — Anthropic and
