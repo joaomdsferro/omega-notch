@@ -4,6 +4,7 @@ use std::time::Duration;
 use chrono::{Datelike, NaiveDate, Utc};
 use tokio::process::Command;
 
+use super::cli;
 use super::traits::{Provider, ProviderError};
 use crate::protocol::{Fidelity, ProviderId, ReadingStatus, UsageReading, UsageWindow};
 
@@ -31,38 +32,13 @@ pub(super) fn detected() -> bool {
     locate_binary().is_some()
 }
 
-/// `KIRO_CLI_PATH` first; then the places the installer actually lands (a
-/// Finder launch has none of them on `PATH`); absolute `PATH` entries last.
+/// `KIRO_CLI_PATH` first, then wherever the CLI is installed.
 fn locate_binary() -> Option<PathBuf> {
     if let Some(override_path) = std::env::var_os("KIRO_CLI_PATH").filter(|p| !p.is_empty()) {
         let path = PathBuf::from(override_path);
-        return is_runnable(&path).then_some(path);
+        return cli::is_runnable(&path).then_some(path);
     }
-
-    let home = dirs::home_dir()?;
-    let candidates = [
-        home.join(".local/bin/kiro-cli"),
-        PathBuf::from("/opt/homebrew/bin/kiro-cli"),
-        PathBuf::from("/usr/local/bin/kiro-cli"),
-    ];
-    if let Some(found) = candidates.into_iter().find(|path| is_runnable(path)) {
-        return Some(found);
-    }
-
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .filter(|dir| dir.is_absolute())
-            .map(|dir| dir.join("kiro-cli"))
-            .find(|path| is_runnable(path))
-    })
-}
-
-fn is_runnable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.is_file()
-        && std::fs::metadata(path)
-            .map(|meta| meta.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
+    cli::locate("kiro-cli")
 }
 
 async fn run_usage(binary: &Path) -> Result<String, ProviderError> {

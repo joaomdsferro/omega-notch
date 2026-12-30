@@ -1,7 +1,9 @@
 mod amp;
+mod antigravity;
 mod apify;
 mod claude_code;
 mod claude_desktop;
+mod cli;
 mod codex;
 mod command_code;
 mod copilot;
@@ -18,6 +20,7 @@ pub mod profiles;
 mod traits;
 
 pub use amp::AmpProvider;
+pub use antigravity::AntigravityProvider;
 pub use apify::ApifyProvider;
 pub use claude_code::ClaudeCodeProvider;
 pub use claude_desktop::ClaudeDesktopProvider;
@@ -148,6 +151,12 @@ pub static PROVIDERS: &[ProviderDescriptor] = &[
         "OpenCode",
         || paths::opencode_dir().is_dir(),
         || Box::pin(OpenCodeProvider.fetch()),
+    ),
+    ProviderDescriptor::new(
+        ProviderId::Antigravity,
+        "Antigravity",
+        antigravity::detected,
+        || Box::pin(AntigravityProvider.fetch()),
     ),
     ProviderDescriptor::new(
         ProviderId::Kimi,
@@ -289,7 +298,7 @@ mod tests {
         for provider in PROVIDERS {
             assert!(seen.insert(provider.id().as_str()));
         }
-        assert_eq!(PROVIDERS.len(), 16);
+        assert_eq!(PROVIDERS.len(), 17);
         assert_eq!(
             descriptor(&ProviderId::OpenCode).map(|p| p.display_name().to_string()),
             Some("OpenCode".to_string())
