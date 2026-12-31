@@ -486,7 +486,13 @@ impl AppConfig {
     /// moves only along with a ring that was the one in use.
     fn fold_merged_providers(&mut self) {
         for (from, into) in MERGED {
-            let was_on = self.providers.0.remove(from) == Some(true);
+            let was = self.providers.0.remove(from);
+            let was_on = was == Some(true);
+            // Switched off by hand, not for being missing: the shared ring
+            // must not come on by itself for finding that same tool.
+            if was == Some(false) && !self.undetected.iter().any(|id| id == from) {
+                self.undetected.retain(|id| id != into);
+            }
             let was_muted = self.alerts.muted.remove(from) == Some(true);
             if was_on && self.providers.0.insert(into.to_string(), true) == Some(false) {
                 self.alerts.muted.insert(into.to_string(), was_muted);
@@ -653,6 +659,21 @@ mod tests {
         // Both off stays off.
         let c = parse(r#"{"providers":{"claude_code":false,"claude_desktop":false}}"#);
         assert!(!c.provider_enabled(&ProviderId::ClaudeCode));
+    }
+
+    #[test]
+    fn a_merged_provider_switched_off_by_hand_keeps_the_ring_off() {
+        let adopted = |undetected: &str| {
+            let mut c = parse(&format!(
+                r#"{{"providers":{{"claude_code":false,"claude_desktop":false}},
+                "undetected":{undetected}}}"#
+            ));
+            c.adopt_found_providers(|_| true);
+            c.provider_enabled(&ProviderId::ClaudeCode)
+        };
+        assert!(!adopted(r#"["claude_code"]"#));
+        // Neither was ever there: finding one still turns the ring on.
+        assert!(adopted(r#"["claude_code","claude_desktop"]"#));
     }
 
     #[test]

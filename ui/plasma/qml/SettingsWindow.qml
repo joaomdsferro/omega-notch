@@ -857,13 +857,21 @@ Window {
                 radius: 10
                 color: chosen ? Theme.controlChosen
                      : logoHover.hovered ? Theme.panelHover : Theme.controlFill
-                border.width: chosen ? 1 : 0
-                border.color: "#40FFFFFF"
+                border.width: activeFocus ? 2 : chosen ? 1 : 0
+                border.color: activeFocus ? Theme.accent : "#40FFFFFF"
                 Behavior on color { ColorAnimation { duration: 120 } }
 
+                activeFocusOnTab: true
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.label
+                Accessible.checkable: true
                 Accessible.checked: chosen
+                Accessible.focusable: true
+                Accessible.onPressAction: pick()
+                Keys.onReturnPressed: pick()
+                Keys.onSpacePressed: pick()
+
+                function pick() { logoPicker.picked(modelData.value) }
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -896,7 +904,7 @@ Window {
                     id: logoHover
                     cursorShape: Qt.PointingHandCursor
                 }
-                TapHandler { onTapped: logoPicker.picked(logoTile.modelData.value) }
+                TapHandler { onTapped: logoTile.pick() }
             }
         }
     }
