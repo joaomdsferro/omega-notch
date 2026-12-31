@@ -220,6 +220,19 @@ fn messages() -> Vec<(&'static str, ServerMessage)> {
             },
         ),
         (
+            "limit_back",
+            ServerMessage::LimitBack {
+                limit: LimitAlert {
+                    provider: ProviderId::ClaudeCode,
+                    display_name: "Claude Code".into(),
+                    label: "Current session".into(),
+                    used_pct: 2.0,
+                    threshold: 100,
+                    resets_at: Some(at(23, 50)),
+                },
+            },
+        ),
+        (
             "config_updated",
             ServerMessage::ConfigUpdated { config: config() },
         ),

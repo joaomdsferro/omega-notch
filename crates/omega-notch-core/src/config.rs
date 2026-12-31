@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::protocol::ProviderId;
@@ -229,6 +230,10 @@ impl ProviderToggles {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AlertSettings {
     pub enabled: bool,
+    /// Until then the shells announce nothing: no sound, no notification, and
+    /// the notch does not open by itself. Past, or absent, means not paused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused_until: Option<DateTime<Utc>>,
     pub sound: bool,
     /// The sound for a session that finished, by name: a macOS system
     /// sound such as `Glass`, or a freedesktop sound such as
@@ -294,6 +299,7 @@ impl Default for AppConfig {
             providers: ProviderToggles::defaults(),
             alerts: AlertSettings {
                 enabled: true,
+                paused_until: None,
                 sound: true,
                 sound_finished: String::new(),
                 sound_waiting: String::new(),
@@ -653,6 +659,21 @@ mod tests {
         // Both off stays off.
         let c = parse(r#"{"providers":{"claude_code":false,"claude_desktop":false}}"#);
         assert!(!c.provider_enabled(&ProviderId::ClaudeCode));
+    }
+
+    #[test]
+    fn a_pause_survives_the_file_and_is_left_out_when_there_is_none() {
+        let alerts = |pause: &str| {
+            let c = parse(&format!(
+                r#"{{"alerts":{{"enabled":true,"sound":true{pause}}}}}"#
+            ));
+            serde_json::to_value(&c).unwrap()["alerts"]["paused_until"].clone()
+        };
+        assert!(alerts("").is_null());
+        assert_eq!(
+            alerts(r#","paused_until":"2027-01-01T08:00:00Z""#),
+            "2027-01-01T08:00:00Z"
+        );
     }
 
     #[test]

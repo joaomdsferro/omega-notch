@@ -22,8 +22,11 @@
   Deny, and Always when Claude Code offers a rule for it, saying which. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,
   plans and requests too long to show whole are for the terminal
 - The card opens by itself for a few seconds, with a sound, when a session finishes or asks
-  something, and when a tool's main limit passes 80% and when it reaches 100%. System
+  something, when a tool's main limit passes 80% and when it reaches 100%, and when a limit that
+  ran out is available again. System
   notifications for these are optional and off by default
+- **Pause alerts** for an hour or until 8 in the morning, in Settings → Alerts: no sound, no
+  notification, and the notch does not open by itself. They come back on their own
 - A **dashboard** window, from the bars button in the notch's footer: every limit, estimated cost and
   tokens per day over 7, 30 or 90 days (by model, by tool or by kind), each model's share of the
   spend, today's mix, the dearest sessions with each one's models, and the recent chats. History

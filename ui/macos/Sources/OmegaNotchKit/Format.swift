@@ -87,6 +87,11 @@ public enum Format {
       : "\(Int(limit.usedPct.rounded(.down)))% of \(limit.label) used"
   }
 
+  /// A limit that had run out: "Current session is available again".
+  public static func limitBackBanner(_ limit: LimitAlert) -> String {
+    "\(limit.label) is available again"
+  }
+
   /// "Current session may run out around 16:40": a pace, not a fact.
   public static func forecastBanner(_ forecast: LimitForecast) -> String {
     "\(forecast.label) may run out around \(formatted(forecast.runsOutAt, "HH:mm"))"

@@ -1985,9 +1985,45 @@ Window {
                     }
                 }
                 FormRow {
+                    id: pauseRow
+                    readonly property bool paused: Engine.alertsPausedUntil.length > 0
+                    visible: Engine.alertsEnabled
+                    icon: "moon"
+                    title: "Pause alerts"
+                    hint: "No sound, no notification, and the notch does not open by itself. Rings and lists keep up to date"
+
+                    Row {
+                        anchors.right: parent.right
+                        spacing: 8
+
+                        Text {
+                            visible: pauseRow.paused
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Paused until " + Engine.alertsPausedUntil
+                            color: Theme.textSecondary
+                            font.pixelSize: 13
+                        }
+                        SettingsButton {
+                            visible: pauseRow.paused
+                            text: "Resume"
+                            onClicked: Engine.resumeAlerts()
+                        }
+                        SettingsButton {
+                            visible: !pauseRow.paused
+                            text: "For 1 hour"
+                            onClicked: Engine.pauseAlertsForAnHour()
+                        }
+                        SettingsButton {
+                            visible: !pauseRow.paused
+                            text: "Until 08:00"
+                            onClicked: Engine.pauseAlertsUntilMorning()
+                        }
+                    }
+                }
+                FormRow {
                     icon: "activity"
                     title: "Usage limits"
-                    hint: Engine.alertsEnabled ? "When a provider passes 80%, reaches 100%, or is about to run out before it resets"
+                    hint: Engine.alertsEnabled ? "When a provider passes 80%, reaches 100%, is about to run out before it resets, or is available again"
                                                : "Notifications are off, so no limit alerts"
 
                     SettingsToggle {

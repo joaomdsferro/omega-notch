@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QObject>
 #include <QLocalSocket>
 #include <QJsonObject>
@@ -64,6 +65,8 @@ class EngineClient : public QObject
     Q_PROPERTY(QString screenName READ screenName NOTIFY configChanged)
     Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
     Q_PROPERTY(bool alertsEnabled READ alertsEnabled NOTIFY configChanged)
+    // When a pause of every alert ends, "14:30"; empty when there is none.
+    Q_PROPERTY(QString alertsPausedUntil READ alertsPausedUntil NOTIFY configChanged)
     Q_PROPERTY(bool soundEnabled READ soundEnabled NOTIFY configChanged)
     Q_PROPERTY(bool systemNotifications READ systemNotifications NOTIFY configChanged)
     Q_PROPERTY(bool openNotchOnAlert READ openNotchOnAlert NOTIFY configChanged)
@@ -149,6 +152,10 @@ public:
     QString screenName() const { return m_screenName; }
     QVariantList screens() const;
     bool alertsEnabled() const { return m_alertsEnabled; }
+    QString alertsPausedUntil() const;
+    // Whether an alert may be announced now.
+    bool announces() const { return m_alertsEnabled && !alertsPaused(); }
+    bool alertsPaused() const;
     bool soundEnabled() const { return m_soundEnabled; }
     bool systemNotifications() const { return m_systemNotifications; }
     bool openNotchOnAlert() const { return m_openNotchOnAlert; }
@@ -225,6 +232,10 @@ public:
     Q_INVOKABLE void setOpenNotchWaiting(bool open);
     Q_INVOKABLE void setOpenNotchLimits(bool open);
     Q_INVOKABLE void setLimitAlerts(bool enabled);
+    // Silences every alert for an hour, until 8 in the morning, or no longer.
+    Q_INVOKABLE void pauseAlertsForAnHour();
+    Q_INVOKABLE void pauseAlertsUntilMorning();
+    Q_INVOKABLE void resumeAlerts();
     Q_INVOKABLE void setSoundFinished(const QString &name);
     Q_INVOKABLE void setSoundWaiting(const QString &name);
     // Starts GitHub's device flow; once the code arrives it is copied and the
@@ -269,6 +280,8 @@ signals:
     void sessionWaiting(const QString &provider, const QString &label);
     /// A usage threshold passed; `message` is ready to show.
     void limitReached(const QString &message);
+    // A limit that had run out has room again.
+    void limitBack(const QString &message);
     void openSettingsRequested();
     void openDashboardRequested();
 
@@ -351,6 +364,11 @@ private:
     QString m_dashboardError;
     QString m_screenName;
     bool m_alertsEnabled = true;
+    void pauseAlerts(const QDateTime &until);
+    void followPause();
+    QDateTime m_alertsPausedUntil;
+    // Settings must stop saying "paused" when a pause ends by itself.
+    QTimer m_pauseTimer;
     bool m_soundEnabled = true;
     bool m_systemNotifications = false;
     bool m_openNotchOnAlert = true;

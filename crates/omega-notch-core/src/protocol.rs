@@ -217,7 +217,7 @@ pub struct SessionState {
 
 /// A provider's headline window passing a usage threshold (v5), to be
 /// announced; see `limits`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LimitAlert {
     pub provider: ProviderId,
     pub display_name: String,
@@ -798,6 +798,11 @@ pub enum ServerMessage {
     },
     /// A usage threshold passed (v5, additive).
     LimitReached {
+        limit: LimitAlert,
+    },
+    /// A limit that had run out has room again (v6, additive). `label` is the
+    /// window that ran out, `used_pct` the tightest one now.
+    LimitBack {
         limit: LimitAlert,
     },
     ConfigUpdated {

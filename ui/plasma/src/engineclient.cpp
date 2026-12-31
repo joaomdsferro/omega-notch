@@ -126,6 +126,11 @@ EngineClient::EngineClient(QObject *parent)
     m_reconnect.setInterval(1500);
     connect(&m_reconnect, &QTimer::timeout, this, &EngineClient::tryConnect);
 
+    m_pauseTimer.setSingleShot(true);
+    connect(&m_pauseTimer, &QTimer::timeout, this, [this]() {
+        followPause();
+        emit configChanged();
+    });
     m_peekTimer.setSingleShot(true);
     connect(&m_peekTimer, &QTimer::timeout, this, [this]() {
         if (m_peekOpen) {
@@ -305,6 +310,12 @@ void EngineClient::handleServerMessage(const QJsonObject &obj)
                     limit.value(QStringLiteral("threshold")).toInt() >= 100 ? QStringLiteral("limit_reached")
                                                                             : QStringLiteral("limit"));
         emit limitReached(limitMessage(limit, QDateTime::currentDateTimeUtc()));
+    } else if (type == QLatin1String("limit_back")) {
+        const QJsonObject limit = obj.value(QStringLiteral("limit")).toObject();
+        const QString banner =
+            QStringLiteral("%1 is available again").arg(limit.value(QStringLiteral("label")).toString());
+        triggerPeek(limit.value(QStringLiteral("provider")).toString(), banner, QStringLiteral("limit_back"));
+        emit limitBack(QStringLiteral("%1: %2").arg(limit.value(QStringLiteral("display_name")).toString(), banner));
     } else if (type == QLatin1String("forecasts_updated")) {
         m_forecasts = obj.value(QStringLiteral("forecasts")).toArray().toVariantList();
         emit forecastsChanged();
@@ -473,6 +484,9 @@ void EngineClient::applyConfig(const QJsonObject &config)
 
     const QJsonObject alerts = config.value(QStringLiteral("alerts")).toObject();
     m_alertsEnabled = alerts.value(QStringLiteral("enabled")).toBool(true);
+    m_alertsPausedUntil =
+        QDateTime::fromString(alerts.value(QStringLiteral("paused_until")).toString(), Qt::ISODate);
+    followPause();
     m_soundEnabled = alerts.value(QStringLiteral("sound")).toBool(true);
     m_systemNotifications = alerts.value(QStringLiteral("system_notifications")).toBool(false);
     m_openNotchOnAlert = alerts.value(QStringLiteral("open_notch")).toBool(true);
@@ -805,6 +819,12 @@ void EngineClient::pushConfig()
         alerts.insert(QStringLiteral("open_notch_waiting"), m_openNotchWaiting);
         alerts.insert(QStringLiteral("open_notch_limits"), m_openNotchLimits);
         alerts.insert(QStringLiteral("limits"), m_limitAlerts);
+        if (!alertsPaused()) {
+            alerts.remove(QStringLiteral("paused_until"));
+        } else {
+            alerts.insert(QStringLiteral("paused_until"),
+                          m_alertsPausedUntil.toUTC().toString(Qt::ISODate));
+        }
         m_rawConfig.insert(QStringLiteral("alerts"), alerts);
     }
 
@@ -1151,6 +1171,53 @@ void EngineClient::setAlertsEnabled(bool enabled)
     pushConfig();
 }
 
+bool EngineClient::alertsPaused() const
+{
+    return m_alertsPausedUntil.isValid() && m_alertsPausedUntil > QDateTime::currentDateTimeUtc();
+}
+
+QString EngineClient::alertsPausedUntil() const
+{
+    return alertsPaused() ? m_alertsPausedUntil.toLocalTime().toString(QStringLiteral("HH:mm")) : QString();
+}
+
+// Wakes when the pause ends. A minute at a time, because a timer does not
+// count the time the computer sleeps.
+void EngineClient::followPause()
+{
+    if (!alertsPaused()) {
+        m_pauseTimer.stop();
+        return;
+    }
+    const qint64 left = QDateTime::currentDateTimeUtc().msecsTo(m_alertsPausedUntil) + 50;
+    m_pauseTimer.start(int(qMin<qint64>(left, 60 * 1000)));
+}
+
+void EngineClient::pauseAlerts(const QDateTime &until)
+{
+    m_alertsPausedUntil = until;
+    followPause();
+    emit configChanged();
+    pushConfig();
+}
+
+void EngineClient::pauseAlertsForAnHour()
+{
+    pauseAlerts(QDateTime::currentDateTimeUtc().addSecs(3600));
+}
+
+void EngineClient::pauseAlertsUntilMorning()
+{
+    const QDateTime now = QDateTime::currentDateTime();
+    const QTime morning(8, 0);
+    pauseAlerts(QDateTime(now.time() < morning ? now.date() : now.date().addDays(1), morning));
+}
+
+void EngineClient::resumeAlerts()
+{
+    pauseAlerts(QDateTime());
+}
+
 void EngineClient::setSoundEnabled(bool enabled)
 {
     m_soundEnabled = enabled;
@@ -1281,7 +1348,7 @@ void EngineClient::triggerPeek(const QString &provider, const QString &label, co
             open = m_openNotchWaiting;
         }
     }
-    if (!m_alertsEnabled || !open) {
+    if (!announces() || !open) {
         return;
     }
     m_peekProvider = provider;

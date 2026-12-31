@@ -47,6 +47,7 @@ public final class EngineClient {
   @ObservationIgnored public var onSessionFinished: ((String, String) -> Void)?
   @ObservationIgnored public var onSessionWaiting: ((String, String) -> Void)?
   @ObservationIgnored public var onLimitReached: ((LimitAlert) -> Void)?
+  @ObservationIgnored public var onLimitBack: ((LimitAlert) -> Void)?
   @ObservationIgnored public var onLimitAhead: ((LimitForecast) -> Void)?
   /// Called when the device code is ready, to copy it and open GitHub.
   @ObservationIgnored public var onCopilotCode: ((CopilotLogin) -> Void)?
@@ -373,6 +374,9 @@ public final class EngineClient {
         limit.provider, label: Format.limitBanner(limit),
         kind: limit.threshold >= 100 ? "limit_reached" : "limit")
       onLimitReached?(limit)
+    case .limitBack(let limit):
+      triggerPeek(limit.provider, label: Format.limitBackBanner(limit), kind: "limit_back")
+      onLimitBack?(limit)
     case .forecastsUpdated(let forecasts):
       self.forecasts = forecasts
     case .limitAhead(let forecast):
@@ -413,7 +417,7 @@ public final class EngineClient {
   }
 
   private func triggerPeek(_ provider: String, label: String, kind: String) {
-    guard config.alertsEnabled, config.opensNotch(for: kind) else { return }
+    guard config.announces(), config.opensNotch(for: kind) else { return }
     peekProvider = provider
     peekLabel = label
     peekKind = kind

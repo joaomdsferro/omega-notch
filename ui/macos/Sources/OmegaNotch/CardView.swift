@@ -171,6 +171,7 @@ struct CardView: View {
       case "waiting_you": (Theme.waiting, "Needs you")
       case "limit": (Theme.watch, "")
       case "limit_reached": (Theme.critical, "")
+      case "limit_back": (Theme.ample, "")
       default: (Theme.ample, "Finished")
       }
     // A limit's label already says it all.

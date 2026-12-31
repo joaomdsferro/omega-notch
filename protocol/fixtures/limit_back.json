@@ -1,0 +1,11 @@
+{
+  "type": "limit_back",
+  "limit": {
+    "provider": "claude_code",
+    "display_name": "Claude Code",
+    "label": "Current session",
+    "used_pct": 2.0,
+    "threshold": 100,
+    "resets_at": "2026-10-01T23:50:00Z"
+  }
+}

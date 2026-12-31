@@ -26,7 +26,15 @@ Rectangle {
     opacity: enabled_ ? 1 : 0.5
     Behavior on color { ColorAnimation { duration: 120 } }
 
+    border.width: activeFocus ? 2 : 0
+    border.color: Theme.accent
+    activeFocusOnTab: enabled_
+    Keys.onReturnPressed: if (enabled_) clicked()
+    Keys.onSpacePressed: if (enabled_) clicked()
+
     Accessible.role: Accessible.Button
+    Accessible.focusable: true
+    Accessible.onPressAction: if (root.enabled_) root.clicked()
     Accessible.name: text.length > 0 ? text : tip
 
     Row {

@@ -40,7 +40,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(&engineClient, &EngineClient::sessionFinished, &notifications,
                      [&](const QString &provider, const QString &label) {
-                         if (!engineClient.alertsEnabled()) {
+                         if (!engineClient.announces()) {
                              return;
                          }
                          const QString body = label.isEmpty()
@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
                      });
     QObject::connect(&engineClient, &EngineClient::sessionWaiting, &notifications,
                      [&](const QString &provider, const QString &label) {
-                         if (!engineClient.alertsEnabled()) {
+                         if (!engineClient.announces()) {
                              return;
                          }
                          const QString body = label.isEmpty()
@@ -61,10 +61,18 @@ int main(int argc, char *argv[])
 
     QObject::connect(&engineClient, &EngineClient::limitReached, &notifications,
                      [&](const QString &message) {
-                         if (!engineClient.alertsEnabled()) {
+                         if (!engineClient.announces()) {
                              return;
                          }
                          announce(Notifications::waitingSound(engineClient.soundWaiting()), message);
+                     });
+    // Good news, so it sounds like a session that finished.
+    QObject::connect(&engineClient, &EngineClient::limitBack, &notifications,
+                     [&](const QString &message) {
+                         if (!engineClient.announces()) {
+                             return;
+                         }
+                         announce(Notifications::finishedSound(engineClient.soundFinished()), message);
                      });
 
     QQmlApplicationEngine engine;
