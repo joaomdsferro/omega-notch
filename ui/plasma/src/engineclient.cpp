@@ -343,6 +343,13 @@ void EngineClient::handleServerMessage(const QJsonObject &obj)
             openCopilotVerification();
         }
         emit copilotLoginChanged();
+    } else if (type == QLatin1String("grok_login")) {
+        m_grokLogin = obj.value(QStringLiteral("login")).toObject().toVariantMap();
+        if (m_grokLogin.value(QStringLiteral("state")) == QLatin1String("pending")) {
+            copyGrokCode();
+            openGrokVerification();
+        }
+        emit grokLoginChanged();
     }
 }
 
@@ -448,6 +455,8 @@ void EngineClient::applyConfig(const QJsonObject &config)
     m_idleColor = config.value(QStringLiteral("idle_color")).toString(QStringLiteral("#000000"));
     m_nubWorking = config.value(QStringLiteral("nub_working")).toString(QStringLiteral("shiver"));
     m_nubWaiting = config.value(QStringLiteral("nub_waiting")).toString(QStringLiteral("pulse"));
+    m_claudeLogo = config.value(QStringLiteral("claude_logo")).toString(QStringLiteral("pair"));
+    m_grokLogo = config.value(QStringLiteral("grok_logo")).toString(QStringLiteral("pair"));
     m_notchColor = config.value(QStringLiteral("notch_color")).toString(QStringLiteral("#000000"));
     m_screenName = config.value(QStringLiteral("screen")).toString();
     m_dashboardPalette = config.value(QStringLiteral("dashboard_palette")).toString(QStringLiteral("mono"));
@@ -496,6 +505,29 @@ void EngineClient::openCopilotVerification()
 void EngineClient::copyCopilotCode()
 {
     const QString code = m_copilotLogin.value(QStringLiteral("user_code")).toString();
+    if (!code.isEmpty()) {
+        QGuiApplication::clipboard()->setText(code);
+    }
+}
+
+void EngineClient::grokSignIn()
+{
+    m_grokLogin = QVariantMap{{QStringLiteral("state"), QStringLiteral("starting")}};
+    emit grokLoginChanged();
+    sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("grok_sign_in")}});
+}
+
+void EngineClient::openGrokVerification()
+{
+    const QString uri = m_grokLogin.value(QStringLiteral("verification_uri")).toString();
+    if (!uri.isEmpty()) {
+        QDesktopServices::openUrl(QUrl(uri));
+    }
+}
+
+void EngineClient::copyGrokCode()
+{
+    const QString code = m_grokLogin.value(QStringLiteral("user_code")).toString();
     if (!code.isEmpty()) {
         QGuiApplication::clipboard()->setText(code);
     }
@@ -709,6 +741,8 @@ void EngineClient::pushConfig()
             {QStringLiteral("idle_color"), m_idleColor},
             {QStringLiteral("nub_working"), m_nubWorking},
             {QStringLiteral("nub_waiting"), m_nubWaiting},
+            {QStringLiteral("claude_logo"), m_claudeLogo},
+            {QStringLiteral("grok_logo"), m_grokLogo},
             {QStringLiteral("notch_color"), m_notchColor},
             {QStringLiteral("screen"), m_screenName},
             {QStringLiteral("dashboard_palette"), m_dashboardPalette},
@@ -749,6 +783,8 @@ void EngineClient::pushConfig()
         m_rawConfig.insert(QStringLiteral("idle_color"), m_idleColor);
         m_rawConfig.insert(QStringLiteral("nub_working"), m_nubWorking);
         m_rawConfig.insert(QStringLiteral("nub_waiting"), m_nubWaiting);
+        m_rawConfig.insert(QStringLiteral("claude_logo"), m_claudeLogo);
+        m_rawConfig.insert(QStringLiteral("grok_logo"), m_grokLogo);
         m_rawConfig.insert(QStringLiteral("notch_color"), m_notchColor);
         m_rawConfig.insert(QStringLiteral("screen"), m_screenName);
         m_rawConfig.insert(QStringLiteral("dashboard_palette"), m_dashboardPalette);
@@ -836,6 +872,20 @@ void EngineClient::setNubWorking(const QString &motion)
 void EngineClient::setNubWaiting(const QString &motion)
 {
     m_nubWaiting = motion;
+    emit configChanged();
+    pushConfig();
+}
+
+void EngineClient::setClaudeLogo(const QString &style)
+{
+    m_claudeLogo = style;
+    emit configChanged();
+    pushConfig();
+}
+
+void EngineClient::setGrokLogo(const QString &style)
+{
+    m_grokLogo = style;
     emit configChanged();
     pushConfig();
 }

@@ -49,8 +49,8 @@ struct SettingsView: View {
 
   /// Used until the engine's first snapshot arrives; the registry in it wins.
   private static let fallbackProviders = [
-    ("cursor", "Cursor"), ("claude_code", "Claude Code"), ("claude_desktop", "Claude Desktop"),
-    ("copilot", "GitHub Copilot"), ("grok_bot", "Grok Bot"), ("codex", "Codex"),
+    ("cursor", "Cursor"), ("claude_code", "Claude"),
+    ("copilot", "GitHub Copilot"), ("grok_bot", "Grok"), ("codex", "Codex"),
     ("opencode", "OpenCode"),
   ]
 
@@ -285,6 +285,18 @@ struct SettingsView: View {
             : "Used only while Hide when idle is on.")
       }
     }
+
+    SettingsSection(heading: "Shared logos") {
+      FieldLabel(text: "Claude")
+      LogoPicker(provider: "claude_code", value: config.logoStyle("claude_code")) { value in
+        update { $0.setLogoStyle("claude_code", value) }
+      }
+      FieldLabel(text: "Grok")
+      LogoPicker(provider: "grok_bot", value: config.logoStyle("grok_bot")) { value in
+        update { $0.setLogoStyle("grok_bot", value) }
+      }
+      Hint(text: "Claude Code and Claude share one ring, and so do Grok Bot and Grok.")
+    }
   }
 
   /// The palette the dashboard's charts and tables draw with, and any
@@ -403,6 +415,7 @@ struct SettingsView: View {
       onFavorite: { update { $0.setFavorite(id, favorite: !favorite) } }
     ) { on in update { $0.setProvider(id, enabled: on) } }
     if id == "copilot" { CopilotSignIn(client: client) }
+    if id == "grok_bot" { GrokSignIn(client: client) }
   }
 
   @ViewBuilder private func notchOrderRow(_ provider: ProviderInfo, index: Int, total: Int)
@@ -703,6 +716,62 @@ struct CopilotSignIn: View {
             title: state == "starting" ? "Asking GitHub for a code…" : "Sign in to GitHub Copilot",
             enabled: client.connected && state != "starting"
           ) { client.copilotSignIn() }
+        }
+      }
+      .padding(.top, 2)
+      .padding(.bottom, 6)
+    }
+  }
+}
+
+/// One click to sign in to Grok: the engine asks x.ai for a code and x.ai's page
+/// opens with it filled in, so signing in is a look and a confirm. The code is
+/// on the clipboard too, in case the page asks. Shown only while the Grok ring
+/// has no working sign-in.
+struct GrokSignIn: View {
+  var client: EngineClient
+
+  private var state: String { client.grokLogin?.state ?? "" }
+  private var needsAuth: Bool {
+    client.readings.first { $0.provider == "grok_bot" }?.status == "needs_auth"
+  }
+
+  var body: some View {
+    if client.config.providerEnabled("grok_bot")
+      && (needsAuth || ["starting", "pending", "failed"].contains(state))
+    {
+      VStack(alignment: .leading, spacing: 8) {
+        if state == "failed" {
+          Text(client.grokLogin?.message ?? "Sign-in failed")
+            .font(.notch(12)).foregroundStyle(Theme.critical)
+        }
+        if state == "pending", let login = client.grokLogin {
+          VStack(alignment: .leading, spacing: 10) {
+            Text(
+              "Check that the x.ai page that just opened shows this code, then confirm. It is already copied, in case the page asks for it. The ring fills in by itself a few seconds later."
+            )
+              .font(.notch(12)).foregroundStyle(Theme.textSecondary)
+            Text(login.userCode ?? "")
+              .font(.system(size: 22, weight: .semibold, design: .monospaced))
+              .kerning(2)
+              .foregroundStyle(Theme.text)
+              .textSelection(.enabled)
+            HStack(spacing: 8) {
+              SettingsButton(title: "Open x.ai") { Windows.openVerification(login) }
+              SettingsButton(title: "Copy code") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(login.userCode ?? "", forType: .string)
+              }
+            }
+          }
+          .padding(12)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panelHover))
+        } else {
+          SettingsButton(
+            title: state == "starting" ? "Asking x.ai for a code…" : "Sign in to Grok",
+            enabled: client.connected && state != "starting"
+          ) { client.grokSignIn() }
         }
       }
       .padding(.top, 2)

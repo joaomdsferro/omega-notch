@@ -35,6 +35,20 @@ final class NubMotionTests: XCTestCase {
     XCTAssertNotEqual(grown.wavePhase, NubMotion.pose("wave", at: 2.3).wavePhase)
   }
 
+  func testLogoStylesAreKeptPerRingAndFallBackToThePair() throws {
+    let raw = try JSONDecoder().decode(
+      JSONValue.self, from: Data(#"{"claude_logo":"badge","grok_logo":"spinning"}"#.utf8))
+    var config = NotchConfig(raw: raw)
+    XCTAssertEqual(config.logoStyle("claude_code"), "badge")
+    XCTAssertEqual(config.logoStyle("grok_bot"), "pair")
+
+    config.setLogoStyle("grok_bot", "single")
+    config.setLogoStyle("claude_code", "nope")
+    XCTAssertEqual(config.logoStyle("grok_bot"), "single")
+    XCTAssertEqual(config.logoStyle("claude_code"), "badge")
+    XCTAssertNil(ProviderMarks.partner("claude_code-work"))
+  }
+
   func testConfigFallsBackToTheEngineDefaults() throws {
     let raw = try JSONDecoder().decode(
       JSONValue.self, from: Data(#"{"nub_waiting":"wiggle"}"#.utf8))

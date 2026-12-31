@@ -36,6 +36,8 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `mark_read` | `chats` (`[{provider, id}]`, at most 500 heeded) | mark these chats read without opening them ("Mark all read"); only chats the engine lists as unread are heeded |
 | `answer_permission` | `id`, `allow`, `always?` | answer a request from `permissions_updated`; one already settled is ignored |
 | `set_answer_permissions` | `enabled` | add the permission hook to Claude Code's settings, or take it out |
+| `copilot_sign_in` | — | start GitHub's device flow; progress comes back as `copilot_login` |
+| `grok_sign_in` | — | start x.ai's device flow; progress comes back as `grok_login` |
 | `ping` | — | liveness |
 
 ## Engine → Client
@@ -57,6 +59,7 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `config_updated` | `config` |
 | `raise_window` | `pids`, `hints`, `tty?` |
 | `usage_analysis` | `state`, `model`, `text`, `request` |
+| `copilot_login`, `grok_login` | `login` |
 | `pong` | — |
 | `error` | `message` |
 
@@ -66,6 +69,13 @@ window. `pids` is the session's process and its parents, nearest first; the
 first one that is an app owns the window. `hints` are words its title may
 carry, best first. `tty` is the session's terminal (`/dev/ttys003`), for
 picking the tab. Other clients ignore it.
+
+`copilot_login` and `grok_login` report a sign-in started from a shell. `login`
+has a `state`: `pending`, with the `user_code` to confirm, the
+`verification_uri` to open and `expires_at`; then `signed_in`, or `failed` with
+a `message`. For Grok, `verification_uri` has the code filled in already when
+x.ai offers such a page. The tokens stay in the engine and are never sent. A
+second request while a sign-in is pending is ignored.
 
 `forecasts_updated` (v6) lists every limit that, at its pace over the last 45
 minutes, runs out before it resets: `provider`, `display_name`, `label` (the
@@ -267,10 +277,12 @@ per-model price table (cache-aware) — never a bill.
 ## Provider ids
 
 Ids are strings; the engine's registry currently fetches `cursor` ·
-`claude_code` · `claude_desktop` · `copilot` · `grok_bot` · `codex` ·
-`opencode` · `antigravity` · `kimi` · `grok` · `apify` · `devin` · `amp` ·
+`claude_code` · `copilot` · `grok_bot` · `codex` ·
+`opencode` · `antigravity` · `kimi` · `apify` · `devin` · `amp` ·
 `kiro` · `kilo` · `glm` · `command_code`, with `claude_web` · `chatgpt_web` · `gemini_web`
-reserved for future shells. A shell reads the live list from a snapshot's
+reserved for future shells. `claude_code` also stands for Claude Desktop and
+`grok_bot` for the Grok CLI: `claude_desktop` and `grok` are no longer listed, and
+a config that names them is folded into the two. A shell reads the live list from a snapshot's
 `providers`.
 
 A Claude Code or Codex account kept in `~/.claude-<slug>` or `~/.codex-<slug>`

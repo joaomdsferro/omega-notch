@@ -261,6 +261,11 @@ pub fn copilot_token_file() -> PathBuf {
     app_data_dir().join("copilot.json")
 }
 
+/// The x.ai tokens from signing in to Grok through the notch.
+pub fn grok_token_file() -> PathBuf {
+    app_data_dir().join("grok.json")
+}
+
 /// VS Code product config roots that may hold Copilot Chat storage.
 ///
 /// Covers the stable, Insiders, OSS, and VSCodium layouts under the config

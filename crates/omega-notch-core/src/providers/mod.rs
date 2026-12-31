@@ -15,6 +15,7 @@ mod grok_bot;
 mod kilo;
 mod kimi;
 mod kiro;
+mod merged;
 mod opencode;
 pub mod profiles;
 mod traits;
@@ -118,15 +119,9 @@ pub static PROVIDERS: &[ProviderDescriptor] = &[
     ),
     ProviderDescriptor::new(
         ProviderId::ClaudeCode,
-        "Claude Code",
-        || paths::claude_home().is_dir(),
-        || Box::pin(ClaudeCodeProvider.fetch()),
-    ),
-    ProviderDescriptor::new(
-        ProviderId::ClaudeDesktop,
-        "Claude Desktop",
-        || paths::claude_desktop_dir().is_dir(),
-        || Box::pin(ClaudeDesktopProvider.fetch()),
+        "Claude",
+        merged::claude_detected,
+        || Box::pin(merged::claude()),
     ),
     ProviderDescriptor::new(
         ProviderId::Copilot,
@@ -134,12 +129,9 @@ pub static PROVIDERS: &[ProviderDescriptor] = &[
         copilot::detected,
         || Box::pin(CopilotProvider.fetch()),
     ),
-    ProviderDescriptor::new(
-        ProviderId::GrokBot,
-        "Grok Bot",
-        || paths::grok_bot_dir().is_dir(),
-        || Box::pin(GrokBotProvider.fetch()),
-    ),
+    ProviderDescriptor::new(ProviderId::GrokBot, "Grok", merged::grok_detected, || {
+        Box::pin(merged::grok())
+    }),
     ProviderDescriptor::new(
         ProviderId::Codex,
         "Codex",
@@ -163,12 +155,6 @@ pub static PROVIDERS: &[ProviderDescriptor] = &[
         "Kimi",
         || paths::kimi_home().is_dir(),
         || Box::pin(KimiProvider.fetch()),
-    ),
-    ProviderDescriptor::new(
-        ProviderId::Grok,
-        "Grok",
-        || folder_of(paths::grok_auth()),
-        || Box::pin(GrokProvider.fetch()),
     ),
     ProviderDescriptor::new(
         ProviderId::Apify,
@@ -298,14 +284,14 @@ mod tests {
         for provider in PROVIDERS {
             assert!(seen.insert(provider.id().as_str()));
         }
-        assert_eq!(PROVIDERS.len(), 17);
+        assert_eq!(PROVIDERS.len(), 15);
         assert_eq!(
             descriptor(&ProviderId::OpenCode).map(|p| p.display_name().to_string()),
             Some("OpenCode".to_string())
         );
         assert_eq!(
             descriptor(&ProviderId::new("claude_code")).map(|p| p.display_name().to_string()),
-            Some("Claude Code".to_string())
+            Some("Claude".to_string())
         );
         assert!(descriptor(&ProviderId::new("future_tool")).is_none());
     }

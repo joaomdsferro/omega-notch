@@ -11,13 +11,14 @@ use crate::chats::{self, ActivityIndex};
 use crate::config::AppConfig;
 use crate::copilot_auth;
 use crate::forecast::Forecasts;
+use crate::grok_auth;
 use crate::limits::LimitWatch;
 use crate::paths;
 use crate::permissions::{self, Answer, Permissions, Waiting};
 use crate::protocol::{
-    Activity, ChatRef, CopilotLogin, CostEstimate, HistoryPoint, ModelDayPoint, PermissionRequest,
-    ProviderId, ProviderInfo, ReadingStatus, ServerMessage, SessionKind, SessionState,
-    UsageReading,
+    Activity, ChatRef, CopilotLogin, CostEstimate, GrokLogin, HistoryPoint, ModelDayPoint,
+    PermissionRequest, ProviderId, ProviderInfo, ReadingStatus, ServerMessage, SessionKind,
+    SessionState, UsageReading,
 };
 use crate::providers;
 use crate::seen::{self, Seen};
@@ -38,6 +39,8 @@ struct Inner {
     index: Arc<Mutex<ActivityIndex>>,
     /// Held for the length of a Copilot sign-in, so a second click joins it.
     copilot_login: Arc<Mutex<()>>,
+    /// The same, for a Grok sign-in.
+    grok_login: Arc<Mutex<()>>,
     /// Set once the history backfill has been looked at this run.
     backfill_checked: AtomicBool,
     /// An analysis by Claude is under way; one at a time.
@@ -67,6 +70,7 @@ impl UsageStore {
                 activity: RwLock::new(Activity::default()),
                 index: Arc::new(Mutex::new(ActivityIndex::new())),
                 copilot_login: Arc::new(Mutex::new(())),
+                grok_login: Arc::new(Mutex::new(())),
                 backfill_checked: AtomicBool::new(false),
                 analyzing: AtomicBool::new(false),
                 limits: std::sync::Mutex::new(LimitWatch::default()),
@@ -306,6 +310,45 @@ impl UsageStore {
         copilot_auth::save_token(&token)?;
         info!("signed in to GitHub Copilot");
         self.refresh_one(ProviderId::Copilot).await;
+        Ok(())
+    }
+
+    /// Runs x.ai's device flow in the background, reporting each step to every
+    /// client, and refreshes the Grok ring once signed in.
+    pub fn grok_sign_in(&self) {
+        let Ok(guard) = self.inner.grok_login.clone().try_lock_owned() else {
+            return;
+        };
+        let store = self.clone();
+        tokio::spawn(async move {
+            let _guard = guard;
+            let login = match store.run_grok_sign_in().await {
+                Ok(()) => GrokLogin::SignedIn,
+                Err(err) => {
+                    warn!(error = %err, "grok sign-in failed");
+                    GrokLogin::Failed {
+                        message: err.to_string(),
+                    }
+                }
+            };
+            let _ = store.inner.events.send(ServerMessage::GrokLogin { login });
+        });
+    }
+
+    async fn run_grok_sign_in(&self) -> anyhow::Result<()> {
+        let code = grok_auth::request_device_code().await?;
+        let _ = self.inner.events.send(ServerMessage::GrokLogin {
+            login: GrokLogin::Pending {
+                user_code: code.user_code.clone(),
+                verification_uri: code.verification_page()?.to_string(),
+                expires_at: code.expires_at(),
+            },
+        });
+        let tokens = grok_auth::wait_for_token(&code).await?;
+        grok_auth::save_credentials(&tokens)?;
+        info!("signed in to Grok");
+        // The ring of both Grok tools.
+        self.refresh_one(ProviderId::GrokBot).await;
         Ok(())
     }
 

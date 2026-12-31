@@ -38,6 +38,7 @@ qt_add_qml_module(omega-notch-plasma
         qml/NubMotion.qml
         qml/ProviderRing.qml
         qml/ProviderGlyph.qml
+        qml/ProviderLogo.qml
         qml/BotAvatar.qml
         qml/DetailCard.qml
         qml/PermissionPanel.qml
@@ -65,6 +66,7 @@ qt_add_qml_module(omega-notch-plasma
         qml/SettingsToggle.qml
         qml/SettingsToolTip.qml
         qml/CopilotSignIn.qml
+        qml/GrokSignIn.qml
 )
 
 target_compile_definitions(omega-notch-plasma PRIVATE OMEGA_NOTCH_VERSION="${PROJECT_VERSION}")

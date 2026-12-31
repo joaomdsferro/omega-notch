@@ -283,6 +283,7 @@ struct LimitCard: View {
   var session: SessionState?
   var now: Date
   var windowSlots: Int
+  var logoStyle: String
   var refresh: () -> Void
 
   @State private var hovered = false
@@ -328,7 +329,7 @@ struct LimitCard: View {
         DashRing(pct: headline).frame(width: 64, height: 64)
         VStack(alignment: .leading, spacing: 4) {
           HStack(spacing: 8) {
-            ProviderGlyph(provider: reading.provider, color: Theme.text).frame(width: 16, height: 16)
+            ProviderLogo(provider: reading.provider, style: logoStyle, size: 16, color: Theme.text, inline: true)
             Text(reading.displayName).font(.notch(Theme.typeCardTitle, Theme.typeWeightSemibold)).foregroundStyle(Theme.text).lineLimit(1)
             Spacer(minLength: 8)
             if let (text, color) = badge {

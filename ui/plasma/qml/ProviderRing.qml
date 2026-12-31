@@ -71,6 +71,8 @@ Item {
     Behavior on shown { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
 
     property bool refreshing: false
+    // Across the working and waiting orbit: two logos need a wider one.
+    readonly property real orbit: logo.layout === "single" ? 27 : 32.5
 
     // Short tag for a window label: "Current session" → "5h", "Weekly limit" → "wk".
     function shortTag(label) {
@@ -203,7 +205,7 @@ Item {
         Item {
             id: spinner
             anchors.centerIn: parent
-            width: Theme.px(27 * root.scale_)
+            width: Theme.px(root.orbit * root.scale_)
             height: width
             visible: opacity > 0
             opacity: (root.sessionKind === "busy" || root.refreshing) ? 1 : 0
@@ -236,7 +238,7 @@ Item {
         Rectangle {
             id: waitingRing
             anchors.centerIn: parent
-            width: Theme.px(27 * root.scale_)
+            width: Theme.px(root.orbit * root.scale_)
             height: width
             radius: width / 2
             color: "transparent"
@@ -251,10 +253,10 @@ Item {
             }
         }
 
-        ProviderGlyph {
+        ProviderLogo {
+            id: logo
             anchors.centerIn: parent
-            width: Theme.px(17 * root.scale_)
-            height: width
+            size: Theme.px(17 * root.scale_)
             provider: root.reading ? root.reading.provider : ""
             color: root.hasData ? Theme.ink(root.surface) : Theme.inkSecondary(root.surface)
             surface: root.surface
