@@ -20,7 +20,7 @@ Item {
                                       : provider === "grok_bot" ? "grok" : ""
     readonly property string layout: partner.length === 0 ? "single"
                                      : !inline ? style
-                                     : style === "badge" ? "single" : "row"
+                                     : style === "pair" ? "row" : "single"
 
     implicitWidth: layout === "row" ? size * 2.3 : size
     implicitHeight: size

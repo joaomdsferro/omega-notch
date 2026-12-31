@@ -99,7 +99,7 @@ struct ProviderLogo: View {
       if inline {
         HStack(spacing: size * 0.3) {
           glyph(provider, 1)
-          if style != "badge" { glyph(partner, 1) }
+          if style == "pair" { glyph(partner, 1) }
         }
       } else if style == "pair" {
         ZStack {
