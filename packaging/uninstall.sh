@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes what install.sh put in place. Settings and the Copilot sign-in stay
+# Removes what install.sh put in place. Settings and sign-ins stay
 # in ~/.config/omega-notch and ~/.local/share/omega-notch; delete those too
 # to remove everything.
 set -euo pipefail

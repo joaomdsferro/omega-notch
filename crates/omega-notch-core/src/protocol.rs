@@ -632,6 +632,8 @@ pub enum ClientMessage {
     },
     /// Start GitHub's device flow; progress comes back as `copilot_login`.
     CopilotSignIn,
+    /// Start x.ai's device flow; progress comes back as `grok_login`.
+    GrokSignIn,
     /// Bring the clicked chat to the front: its window, or a new one resuming it.
     OpenChat {
         provider: ProviderId,
@@ -714,6 +716,22 @@ pub enum ClientMessage {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum CopilotLogin {
     /// Waiting for the user to enter `user_code` at `verification_uri`.
+    Pending {
+        user_code: String,
+        verification_uri: String,
+        expires_at: DateTime<Utc>,
+    },
+    SignedIn,
+    Failed {
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum GrokLogin {
+    /// Waiting for the user to confirm `user_code` at `verification_uri`,
+    /// which has it filled in already when x.ai offers such a page.
     Pending {
         user_code: String,
         verification_uri: String,
@@ -829,6 +847,9 @@ pub enum ServerMessage {
     },
     CopilotLogin {
         login: CopilotLogin,
+    },
+    GrokLogin {
+        login: GrokLogin,
     },
     /// Sent back to the client that asked to open a chat, when picking its
     /// window is the client's job (macOS, v4, additive).

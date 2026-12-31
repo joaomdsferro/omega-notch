@@ -5,8 +5,8 @@
 
 use super::{ClaudeCodeProvider, ClaudeDesktopProvider, GrokBotProvider, GrokProvider};
 use super::{Provider, ProviderError};
-use crate::paths;
 use crate::protocol::{ProviderId, ReadingStatus, UsageReading};
+use crate::{grok_auth, paths};
 
 type Fetched = Result<UsageReading, ProviderError>;
 
@@ -27,18 +27,20 @@ pub(super) async fn claude() -> Fetched {
 }
 
 pub(super) fn grok_detected() -> bool {
-    paths::grok_bot_dir().is_dir() || paths::grok_auth().parent().is_some_and(|dir| dir.is_dir())
+    paths::grok_bot_dir().is_dir()
+        || paths::grok_auth().parent().is_some_and(|dir| dir.is_dir())
+        || grok_auth::signed_in()
 }
 
 pub(super) async fn grok() -> Fetched {
     let first = GrokBotProvider.fetch().await;
     let second = match &first {
-        Err(ProviderError::NeedsAuth(_)) if paths::grok_auth().is_file() => {
-            Some(GrokProvider.fetch().await)
-        }
+        Err(ProviderError::NeedsAuth(_)) => Some(GrokProvider.fetch().await),
         _ => None,
     };
-    let installed = paths::grok_bot_dir().is_dir();
+    // Whoever signed in from the notch wants to know how that sign-in is
+    // doing, not that Grok Bot's is missing.
+    let installed = paths::grok_bot_dir().is_dir() && !grok_auth::signed_in();
     choose(GrokBotProvider.id(), first, second, installed)
 }
 

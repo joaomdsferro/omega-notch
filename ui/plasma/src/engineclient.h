@@ -92,6 +92,8 @@ class EngineClient : public QObject
     Q_PROPERTY(QString permissionsError READ permissionsError NOTIFY permissionsChanged)
     // {state: ""|starting|pending|signed_in|failed, user_code, verification_uri, message}
     Q_PROPERTY(QVariantMap copilotLogin READ copilotLogin NOTIFY copilotLoginChanged)
+    // The same, for Grok
+    Q_PROPERTY(QVariantMap grokLogin READ grokLogin NOTIFY grokLoginChanged)
     Q_PROPERTY(bool peekOpen READ peekOpen NOTIFY peekOpenChanged)
     // Whether the desktop asks for less movement: KDE's AnimationDurationFactor
     // at 0, or OMEGA_NOTCH_REDUCED_MOTION. Settings and the dashboard shorten
@@ -169,6 +171,7 @@ public:
     // Moves a provider `by` places in the notch's order (negative is earlier).
     Q_INVOKABLE void moveInNotch(const QString &id, int by);
     QVariantMap copilotLogin() const { return m_copilotLogin; }
+    QVariantMap grokLogin() const { return m_grokLogin; }
     bool peekOpen() const { return m_peekOpen; }
     QString peekProvider() const { return m_peekProvider; }
     QString peekKind() const { return m_peekKind; }
@@ -229,6 +232,9 @@ public:
     Q_INVOKABLE void copilotSignIn();
     Q_INVOKABLE void openCopilotVerification();
     Q_INVOKABLE void copyCopilotCode();
+    Q_INVOKABLE void grokSignIn();
+    Q_INVOKABLE void openGrokVerification();
+    Q_INVOKABLE void copyGrokCode();
     Q_INVOKABLE QString displayName(const QString &provider) const;
     Q_INVOKABLE void openSettings();
     Q_INVOKABLE void openDashboard();
@@ -258,6 +264,7 @@ signals:
     void peekOpenChanged();
     void reducedMotionChanged();
     void copilotLoginChanged();
+    void grokLoginChanged();
     void sessionFinished(const QString &provider, const QString &label);
     void sessionWaiting(const QString &provider, const QString &label);
     /// A usage threshold passed; `message` is ready to show.
@@ -360,5 +367,6 @@ private:
     QStringList m_favorites;
     QStringList m_notchOrder;
     QVariantMap m_copilotLogin;
+    QVariantMap m_grokLogin;
     QJsonObject m_rawConfig;
 };

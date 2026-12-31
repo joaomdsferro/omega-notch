@@ -1957,6 +1957,15 @@ Window {
                     width: parent.width
                 }
             }
+            Card {
+                visible: root.tab === "providers" && grok.visible
+                heading: "Grok"
+
+                GrokSignIn {
+                    id: grok
+                    width: parent.width
+                }
+            }
 
             // Alerts
             Card {

@@ -343,6 +343,13 @@ void EngineClient::handleServerMessage(const QJsonObject &obj)
             openCopilotVerification();
         }
         emit copilotLoginChanged();
+    } else if (type == QLatin1String("grok_login")) {
+        m_grokLogin = obj.value(QStringLiteral("login")).toObject().toVariantMap();
+        if (m_grokLogin.value(QStringLiteral("state")) == QLatin1String("pending")) {
+            copyGrokCode();
+            openGrokVerification();
+        }
+        emit grokLoginChanged();
     }
 }
 
@@ -498,6 +505,29 @@ void EngineClient::openCopilotVerification()
 void EngineClient::copyCopilotCode()
 {
     const QString code = m_copilotLogin.value(QStringLiteral("user_code")).toString();
+    if (!code.isEmpty()) {
+        QGuiApplication::clipboard()->setText(code);
+    }
+}
+
+void EngineClient::grokSignIn()
+{
+    m_grokLogin = QVariantMap{{QStringLiteral("state"), QStringLiteral("starting")}};
+    emit grokLoginChanged();
+    sendJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("grok_sign_in")}});
+}
+
+void EngineClient::openGrokVerification()
+{
+    const QString uri = m_grokLogin.value(QStringLiteral("verification_uri")).toString();
+    if (!uri.isEmpty()) {
+        QDesktopServices::openUrl(QUrl(uri));
+    }
+}
+
+void EngineClient::copyGrokCode()
+{
+    const QString code = m_grokLogin.value(QStringLiteral("user_code")).toString();
     if (!code.isEmpty()) {
         QGuiApplication::clipboard()->setText(code);
     }

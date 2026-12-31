@@ -5,12 +5,13 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use super::traits::{Provider, ProviderError};
+use crate::grok_auth::{self, Tokens, ISSUER as TRUSTED_ISSUER, TOKEN_URL};
 use crate::paths;
 use crate::protocol::{Fidelity, ProviderId, ReadingStatus, UsageReading, UsageWindow};
 
 const CREDITS_URL: &str = "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
-const TRUSTED_ISSUER: &str = "https://auth.x.ai";
-const TOKEN_URL: &str = "https://auth.x.ai/oauth2/token";
+const NO_SIGN_IN: &str = "No Grok sign-in — sign in to Grok from Settings";
+const EXPIRED: &str = "Grok session expired — sign in to Grok again from Settings";
 
 pub struct GrokProvider;
 
@@ -22,7 +23,7 @@ impl Provider for GrokProvider {
 
 /// The access token minted here, with the refresh token it came from: a fresh
 /// `grok login` writes a new refresh token, and a token renewed from the old
-/// one must not outlive that. The file itself is never written.
+/// one must not outlive that. The CLI's file is never written.
 struct Renewed {
     access_token: String,
     expires_at: DateTime<Utc>,
@@ -33,8 +34,29 @@ static RENEWED: Mutex<Option<Renewed>> = Mutex::new(None);
 
 impl GrokProvider {
     pub async fn fetch(&self) -> Result<UsageReading, ProviderError> {
-        let credentials = read_credentials(&paths::grok_auth())?;
-        let token = self.live_token(&credentials).await?;
+        // The Grok CLI's sign-in first. Newer CLIs sign in through Cursor and
+        // leave a dead x.ai entry behind, so one that no longer works gives
+        // way to the notch's own just as a missing one does.
+        let cli_error = match read_credentials(&paths::grok_auth()) {
+            Ok(credentials) => match self.fetch_with(&credentials, false).await {
+                Err(error @ ProviderError::NeedsAuth(_)) => error,
+                fetched => return fetched,
+            },
+            Err(error) => error,
+        };
+        match read_credentials(&paths::grok_token_file()) {
+            Ok(own) => self.fetch_with(&own, true).await,
+            Err(_) => Err(cli_error),
+        }
+    }
+
+    /// `own` marks the notch's own sign-in, whose file is ours to renew.
+    async fn fetch_with(
+        &self,
+        credentials: &Credentials,
+        own: bool,
+    ) -> Result<UsageReading, ProviderError> {
+        let token = self.live_token(credentials, own).await?;
 
         let client = reqwest::Client::builder()
             .user_agent(crate::USER_AGENT)
@@ -54,9 +76,7 @@ impl GrokProvider {
         match response.status().as_u16() {
             401 | 403 => {
                 *RENEWED.lock().unwrap() = None;
-                return Err(ProviderError::NeedsAuth(
-                    "Grok session expired — run `grok login`".into(),
-                ));
+                return Err(ProviderError::NeedsAuth(EXPIRED.into()));
             }
             429 => {
                 return Err(ProviderError::Message(
@@ -82,7 +102,11 @@ impl GrokProvider {
 
     /// The file's own token while it lives — the CLI renewed it, so ours is
     /// stale by definition — then the one minted here, then a new one.
-    async fn live_token(&self, credentials: &Credentials) -> Result<String, ProviderError> {
+    async fn live_token(
+        &self,
+        credentials: &Credentials,
+        own: bool,
+    ) -> Result<String, ProviderError> {
         if credentials.expires_at > Utc::now() {
             *RENEWED.lock().unwrap() = None;
             return Ok(credentials.access_token.clone());
@@ -102,32 +126,36 @@ impl GrokProvider {
             .refresh_token
             .as_ref()
             .zip(credentials.client_id.as_ref())
-            .ok_or_else(|| {
-                ProviderError::NeedsAuth(
-                    "Grok session expired — run `grok login` to renew it".into(),
-                )
-            })?;
+            .ok_or_else(|| ProviderError::NeedsAuth(EXPIRED.into()))?;
 
-        let (access_token, expires_at) = self.renew(refresh_token, client_id).await?;
+        let mut tokens = self.renew(refresh_token, client_id).await?;
         *RENEWED.lock().unwrap() = Some(Renewed {
-            access_token: access_token.clone(),
-            expires_at,
+            access_token: tokens.access_token.clone(),
+            expires_at: tokens.expires_at,
             from: refresh_token.clone(),
         });
-        Ok(access_token)
+
+        // Not over a sign-in made while this renewal was on its way.
+        let unchanged = || {
+            read_credentials(&paths::grok_token_file())
+                .is_ok_and(|saved| saved.refresh_token.as_ref() == Some(refresh_token))
+        };
+        if own && unchanged() {
+            tokens
+                .refresh_token
+                .get_or_insert_with(|| refresh_token.clone());
+            if let Err(error) = grok_auth::save_credentials(&tokens) {
+                tracing::warn!(%error, "could not save the renewed Grok sign-in");
+            }
+        }
+        Ok(tokens.access_token)
     }
 
     /// The `refresh_token` grant against the issuer's token endpoint. The
     /// issuer issues a new refresh token on every renewal but does not revoke
     /// the old one, so the CLI's copy in the file keeps working.
-    async fn renew(
-        &self,
-        refresh_token: &str,
-        client_id: &str,
-    ) -> Result<(String, DateTime<Utc>), ProviderError> {
-        let expired = || {
-            ProviderError::NeedsAuth("Grok session expired — run `grok login` to renew it".into())
-        };
+    async fn renew(&self, refresh_token: &str, client_id: &str) -> Result<Tokens, ProviderError> {
+        let expired = || ProviderError::NeedsAuth(EXPIRED.into());
 
         let form = [
             ("grant_type", "refresh_token"),
@@ -159,20 +187,7 @@ impl GrokProvider {
         }
 
         let body: Value = response.json().await.map_err(|_| expired())?;
-        let access_token = body
-            .get("access_token")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .ok_or_else(expired)?
-            .to_string();
-        // `auth.x.ai` says six hours; an issuer that does not say gets an hour,
-        // sooner than any lifetime seen, rather than a token trusted past it.
-        let lifetime = body
-            .get("expires_in")
-            .and_then(Value::as_f64)
-            .unwrap_or(3600.0);
-        let expires_at = Utc::now() + chrono::Duration::milliseconds((lifetime * 1000.0) as i64);
-        Ok((access_token, expires_at))
+        Tokens::from_response(&body).ok_or_else(expired)
     }
 }
 
@@ -184,13 +199,11 @@ struct Credentials {
 }
 
 fn read_credentials(path: &std::path::Path) -> Result<Credentials, ProviderError> {
-    let raw = std::fs::read_to_string(path)
-        .map_err(|_| ProviderError::NeedsAuth("No Grok sign-in — run `grok login`".into()))?;
+    let raw =
+        std::fs::read_to_string(path).map_err(|_| ProviderError::NeedsAuth(NO_SIGN_IN.into()))?;
     let root: Value = serde_json::from_str(&raw).map_err(|e| ProviderError::Other(e.into()))?;
 
-    let pick = pick_entry(&root).ok_or_else(|| {
-        ProviderError::NeedsAuth("No Grok sign-in for auth.x.ai — run `grok login`".into())
-    })?;
+    let pick = pick_entry(&root).ok_or_else(|| ProviderError::NeedsAuth(NO_SIGN_IN.into()))?;
 
     let access_token = pick
         .get("key")
@@ -372,6 +385,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(pick_entry(&root).unwrap()["key"], "live");
+    }
+
+    #[test]
+    fn reads_back_a_sign_in_made_from_the_notch() {
+        let tokens = Tokens::from_response(&serde_json::json!({
+            "access_token": "a", "refresh_token": "r", "expires_in": 21600
+        }))
+        .unwrap();
+        let path = grok_auth::tests::saved_file("read", &tokens);
+        let read = read_credentials(&path).unwrap();
+        assert_eq!(read.access_token, "a");
+        assert_eq!(read.refresh_token.as_deref(), Some("r"));
+        assert!(read.client_id.is_some());
+        assert_eq!(read.expires_at, tokens.expires_at);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]

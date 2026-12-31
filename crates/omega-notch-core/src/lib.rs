@@ -7,6 +7,7 @@ pub mod config;
 pub mod copilot_auth;
 pub mod doctor;
 pub mod forecast;
+pub mod grok_auth;
 pub mod grok_bot;
 pub mod history;
 pub mod jump;

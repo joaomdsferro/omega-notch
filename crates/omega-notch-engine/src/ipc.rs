@@ -142,6 +142,9 @@ async fn handle_message(
         ClientMessage::CopilotSignIn => {
             store.copilot_sign_in();
         }
+        ClientMessage::GrokSignIn => {
+            store.grok_sign_in();
+        }
         ClientMessage::OpenChat {
             provider,
             id,

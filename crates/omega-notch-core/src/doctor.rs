@@ -87,6 +87,11 @@ pub async fn run_doctor() -> String {
                     auth.display(),
                     auth.exists()
                 );
+                let _ = writeln!(
+                    out,
+                    "  signed in from the notch: {}",
+                    crate::grok_auth::signed_in()
+                );
                 let _ = writeln!(out, "  grokbot: {} exists={}", dir.display(), dir.exists());
                 let db = paths::cursor_state_db();
                 let _ = writeln!(

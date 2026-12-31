@@ -29,7 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     client.onLimitReached = { [weak self] limit in
       self?.announce(Format.limitAlert(limit), .waiting)
     }
-    client.onCopilotCode = { login in Windows.finishCopilotSignIn(login) }
+    client.onCopilotCode = { login in Windows.finishSignIn(login) }
+    client.onGrokCode = { login in Windows.finishSignIn(login) }
     client.onRaiseWindow = { request in WindowRaiser.raise(request) }
     client.start()
     focus.start()

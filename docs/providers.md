@@ -9,7 +9,7 @@ Where each tool's numbers come from. Everything except the usage endpoints is re
 | **GitHub Copilot** | `copilot_internal/user` endpoint (premium requests, or chat/completions on Free) | VS Code Copilot Chat transcripts (best effort) | — | — |
 | **Codex** | `wham/usage` endpoint (5h + weekly, or monthly on Free) with the ChatGPT sign-in from `~/.codex/auth.json` | — | `~/.codex/session_index.jsonl` + rollout `session_meta` / `turn_context` (incl. model) | — |
 | **OpenCode** | the sub-provider's own limits when known (Anthropic, GitHub Copilot); its local data otherwise | — | `~/.local/share/opencode/opencode.db` (model per session) | the same database, last 7 days |
-| **Grok** (Grok Bot, Grok CLI) | `GetSandUsageStatus` on Cursor's dashboard API (weekly included usage), with your Cursor sign-in; without one, `cli-chat-proxy.grok.com` credits with the Grok CLI's `~/.grok/auth.json` (renewed in memory) | the roster's last activity vs your last look (best effort: working until a reply becomes unread) | the sand store's bot roster (`~/.config/Grok Bot/sand-client-persistence`), name, last message and unread mark per bot | — |
+| **Grok** (Grok Bot, Grok CLI) | `GetSandUsageStatus` on Cursor's dashboard API (weekly included usage), with your Cursor sign-in; without one, `cli-chat-proxy.grok.com` credits with the Grok CLI's `~/.grok/auth.json` (renewed in memory) or the sign-in made from the notch | the roster's last activity vs your last look (best effort: working until a reply becomes unread) | the sand store's bot roster (`~/.config/Grok Bot/sand-client-persistence`), name, last message and unread mark per bot | — |
 | **Antigravity** | `agy usage --output-format json` (5h + weekly, for Gemini and for the Claude and GPT models), at most every 2 minutes | — | — | — |
 | **Kimi** | `api.kimi.com/coding/v1/usages` with the Kimi Code CLI's OAuth session (`~/.kimi-code/credentials/kimi-code.json`) | — | — | — |
 | **Amp** | `ampcode.com/api/internal` balance, with the Amp CLI's key (`~/.local/share/amp/secrets.json`) | — | — | — |
@@ -34,6 +34,11 @@ instead, such as `~/Library/Application Support/Claude` and `~/Library/Applicati
 
 Grok Bot runs on Cursor's backend and keeps its own token in the system keyring, so its ring uses the
 Cursor account signed in to `state.vscdb`. It fills in when Cursor and Grok Bot use the same account.
+
+Without that account, open Settings and click **Sign in to Grok**. x.ai's page opens with the code filled in;
+check that it matches, confirm, and the ring fills in. Nothing has to be installed. An x.ai sign-in the
+Grok CLI saved in `~/.grok/auth.json` goes first while it works. Newer Grok CLIs sign in with a Cursor
+account instead, which the notch does not read from that file.
 
 To sign in to Copilot, open Settings and click **Sign in to GitHub Copilot**. GitHub's page opens with
 the code already on the clipboard; paste it, confirm, and the ring fills in. A sign-in another Copilot
