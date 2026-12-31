@@ -15,6 +15,8 @@ struct RingView: View {
   var needsYou: Int = 0
   var s: CGFloat
   var surface: String
+  /// How a ring two tools share shows its logos (see `ProviderLogo`).
+  var logoStyle: String
   var hovered: Bool
   var onTap: () -> Void
 
@@ -30,6 +32,10 @@ struct RingView: View {
   private var sessionPct: Double { dual ? windows[0].usedPct : 0 }
   private var weeklyPct: Double { dual ? windows[1].usedPct : 0 }
   private var ringSize: CGFloat { 44 * s }
+  /// Across the working and waiting orbit: two logos need a wider one.
+  private var orbit: CGFloat {
+    logoStyle != "single" && ProviderMarks.partner(reading?.provider ?? "") != nil ? 30.5 : 25
+  }
   /// The gauge: twenty segments, the last two the danger zone.
   private var segments: Int { 20 }
   private var gaugeWidth: CGFloat { 4.6 * s }
@@ -70,7 +76,7 @@ struct RingView: View {
         Circle()
           .trim(from: 0, to: 95.0 / 360)
           .stroke(Theme.ink(surface), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
-          .frame(width: 25 * s, height: 25 * s)
+          .frame(width: orbit * s, height: orbit * s)
           .spinning(sessionKind == .busy || refreshing)
           .opacity(sessionKind == .busy || refreshing ? 1 : 0)
           .animation(.easeInOut(duration: 0.18), value: sessionKind == .busy || refreshing)
@@ -79,15 +85,16 @@ struct RingView: View {
         if sessionKind == .waitingYou && !refreshing {
           Circle()
             .stroke(Theme.waiting, lineWidth: 2 * s)
-            .frame(width: 25 * s, height: 25 * s)
+            .frame(width: orbit * s, height: orbit * s)
             .breathing(true)
         }
 
-        ProviderGlyph(
+        ProviderLogo(
           provider: reading?.provider ?? "",
+          style: logoStyle,
+          size: 17 * s,
           color: hasData ? Theme.ink(surface) : Theme.inkSecondary(surface)
         )
-        .frame(width: 17 * s, height: 17 * s)
 
         // The cap that rides on the head of the used part: a speck of light
         // on the glass.

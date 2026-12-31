@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omega-notch-plasma VERSION 0.0.9 LANGUAGES CXX)
+project(omega-notch-plasma VERSION 0.0.10 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,6 +38,7 @@ qt_add_qml_module(omega-notch-plasma
         qml/NubMotion.qml
         qml/ProviderRing.qml
         qml/ProviderGlyph.qml
+        qml/ProviderLogo.qml
         qml/BotAvatar.qml
         qml/DetailCard.qml
         qml/PermissionPanel.qml
@@ -65,6 +66,7 @@ qt_add_qml_module(omega-notch-plasma
         qml/SettingsToggle.qml
         qml/SettingsToolTip.qml
         qml/CopilotSignIn.qml
+        qml/GrokSignIn.qml
 )
 
 target_compile_definitions(omega-notch-plasma PRIVATE OMEGA_NOTCH_VERSION="${PROJECT_VERSION}")

@@ -27,8 +27,12 @@ Column {
         return true
     }
 
-    visible: providerEnabled("copilot")
-             && (needsAuth || state_ === "starting" || state_ === "pending" || state_ === "failed")
+    // For the card around this: `visible` would not do, since it is false for
+    // as long as the card itself is hidden.
+    readonly property bool wanted: providerEnabled("copilot")
+        && (needsAuth || state_ === "starting" || state_ === "pending" || state_ === "failed")
+
+    visible: wanted
     spacing: 8
     topPadding: 2
     bottomPadding: 6

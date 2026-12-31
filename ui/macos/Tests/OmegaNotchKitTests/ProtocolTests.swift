@@ -137,6 +137,14 @@ final class ProtocolTests: XCTestCase {
     }
     XCTAssertEqual(login.state, "pending")
     XCTAssertEqual(login.userCode, "ABCD-1234")
+
+    guard case .grokLogin(let grok) = try fixture("grok_login") else {
+      return XCTFail("not a Grok login")
+    }
+    XCTAssertEqual(grok.state, "pending")
+    XCTAssertEqual(grok.userCode, "ABCD-1234")
+    XCTAssertEqual(
+      grok.verificationUri, "https://accounts.x.ai/oauth2/device?user_code=ABCD-1234")
   }
 
   func testLimitReached() throws {

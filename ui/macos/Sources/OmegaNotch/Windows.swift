@@ -33,9 +33,9 @@ final class Windows {
     bringForward(dashboard)
   }
 
-  /// Once GitHub's device code arrives, copy it and open GitHub's page, so all
-  /// that is left is pasting it.
-  static func finishCopilotSignIn(_ login: CopilotLogin) {
+  /// Once the device code from GitHub or x.ai arrives, copy it and open their
+  /// page, so all that is left is pasting or confirming it.
+  static func finishSignIn(_ login: CopilotLogin) {
     if let code = login.userCode, !code.isEmpty {
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(code, forType: .string)
@@ -43,7 +43,7 @@ final class Windows {
     openVerification(login)
   }
 
-  /// Opens GitHub's verification page; only ever an https link.
+  /// Opens the verification page; only ever an https link.
   static func openVerification(_ login: CopilotLogin) {
     guard let raw = login.verificationUri, let url = URL(string: raw), url.scheme == "https" else {
       return

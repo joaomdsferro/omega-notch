@@ -327,6 +327,9 @@ public struct CopilotLogin: Codable, Equatable, Sendable {
   public init(state: String) { self.state = state }
 }
 
+/// x.ai's device flow goes through the same steps.
+public typealias GrokLogin = CopilotLogin
+
 /// Which window to bring forward for a chat in a live session.
 public struct RaiseRequest: Codable, Equatable, Sendable {
   /// The session's process and its parents, nearest first.
@@ -367,6 +370,7 @@ public enum ServerMessage: Sendable {
   case configUpdated(JSONValue)
   case dashboard(Dashboard)
   case copilotLogin(CopilotLogin)
+  case grokLogin(GrokLogin)
   /// The chat runs in a live session: pick its window (v4).
   case raiseWindow(RaiseRequest)
   /// Claude's advice on usage: running, then done or failed.
@@ -502,6 +506,8 @@ extension ServerMessage {
       return .dashboard(dashboard)
     case "copilot_login":
       return .copilotLogin(try d.decode(LoginBody.self, from: line).login)
+    case "grok_login":
+      return .grokLogin(try d.decode(LoginBody.self, from: line).login)
     case "raise_window":
       return .raiseWindow(try d.decode(RaiseRequest.self, from: line))
     case "usage_analysis":

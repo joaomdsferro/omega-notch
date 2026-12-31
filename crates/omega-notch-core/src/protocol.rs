@@ -18,15 +18,20 @@ pub struct ProviderId(Cow<'static, str>);
 #[allow(non_upper_case_globals)]
 impl ProviderId {
     pub const Cursor: Self = Self(Cow::Borrowed("cursor"));
+    /// Claude Code, and the ring it shares with Claude Desktop.
     pub const ClaudeCode: Self = Self(Cow::Borrowed("claude_code"));
+    /// Read for `claude_code`'s ring; not a provider of its own.
     pub const ClaudeDesktop: Self = Self(Cow::Borrowed("claude_desktop"));
     pub const Copilot: Self = Self(Cow::Borrowed("copilot"));
+    /// Grok Bot, and the ring it shares with the Grok CLI.
     pub const GrokBot: Self = Self(Cow::Borrowed("grok_bot"));
     pub const Codex: Self = Self(Cow::Borrowed("codex"));
     /// The opencode TUI; whichever sub-provider it is signed in to shows in
     /// the chats' model labels.
     pub const OpenCode: Self = Self(Cow::Borrowed("opencode"));
+    pub const Antigravity: Self = Self(Cow::Borrowed("antigravity"));
     pub const Kimi: Self = Self(Cow::Borrowed("kimi"));
+    /// Read for `grok_bot`'s ring; not a provider of its own.
     pub const Grok: Self = Self(Cow::Borrowed("grok"));
     pub const Amp: Self = Self(Cow::Borrowed("amp"));
     pub const Apify: Self = Self(Cow::Borrowed("apify"));
@@ -51,12 +56,13 @@ impl ProviderId {
     pub fn display_name(&self) -> &str {
         match self.as_str() {
             "cursor" => "Cursor",
-            "claude_code" => "Claude Code",
+            "claude_code" => "Claude",
             "claude_desktop" => "Claude Desktop",
             "copilot" => "GitHub Copilot",
-            "grok_bot" => "Grok Bot",
+            "grok_bot" => "Grok",
             "codex" => "Codex",
             "opencode" => "OpenCode",
+            "antigravity" => "Antigravity",
             "kimi" => "Kimi",
             "grok" => "Grok",
             "amp" => "Amp",
@@ -626,6 +632,8 @@ pub enum ClientMessage {
     },
     /// Start GitHub's device flow; progress comes back as `copilot_login`.
     CopilotSignIn,
+    /// Start x.ai's device flow; progress comes back as `grok_login`.
+    GrokSignIn,
     /// Bring the clicked chat to the front: its window, or a new one resuming it.
     OpenChat {
         provider: ProviderId,
@@ -708,6 +716,22 @@ pub enum ClientMessage {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum CopilotLogin {
     /// Waiting for the user to enter `user_code` at `verification_uri`.
+    Pending {
+        user_code: String,
+        verification_uri: String,
+        expires_at: DateTime<Utc>,
+    },
+    SignedIn,
+    Failed {
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum GrokLogin {
+    /// Waiting for the user to confirm `user_code` at `verification_uri`,
+    /// which has it filled in already when x.ai offers such a page.
     Pending {
         user_code: String,
         verification_uri: String,
@@ -823,6 +847,9 @@ pub enum ServerMessage {
     },
     CopilotLogin {
         login: CopilotLogin,
+    },
+    GrokLogin {
+        login: GrokLogin,
     },
     /// Sent back to the client that asked to open a chat, when picking its
     /// window is the client's job (macOS, v4, additive).

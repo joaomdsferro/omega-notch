@@ -187,8 +187,10 @@ struct CardView: View {
 
   private var header: some View {
     HStack(alignment: .firstTextBaseline, spacing: 9 * s) {
-      ProviderGlyph(provider: reading?.provider ?? "", color: Theme.text)
-        .frame(width: 18 * s, height: 18 * s)
+      ProviderLogo(
+        provider: reading?.provider ?? "", style: client.config.logoStyle(reading?.provider ?? ""),
+        size: 18 * s, color: Theme.text, inline: true
+      )
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 * s }
       Text(reading?.displayName ?? "Omega Notch")
         .font(.notch(14.5 * s, .semibold))

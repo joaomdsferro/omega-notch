@@ -112,10 +112,10 @@ Rectangle {
         Item {
             width: parent.width
             height: 20
-            ProviderGlyph {
+            ProviderLogo {
                 id: glyph
-                width: 16
-                height: 16
+                inline: true
+                size: 16
                 anchors.verticalCenter: parent.verticalCenter
                 provider: root.reading ? root.reading.provider : ""
             }

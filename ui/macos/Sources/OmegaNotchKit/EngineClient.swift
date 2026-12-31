@@ -30,6 +30,7 @@ public final class EngineClient {
   /// arrives.
   public private(set) var dashboardError = ""
   public private(set) var copilotLogin: CopilotLogin?
+  public private(set) var grokLogin: GrokLogin?
   /// Claude's latest advice on usage, if one was asked for.
   public private(set) var analysis: UsageAnalysis?
   public private(set) var config = NotchConfig(raw: .object([:]))
@@ -49,6 +50,7 @@ public final class EngineClient {
   @ObservationIgnored public var onLimitAhead: ((LimitForecast) -> Void)?
   /// Called when the device code is ready, to copy it and open GitHub.
   @ObservationIgnored public var onCopilotCode: ((CopilotLogin) -> Void)?
+  @ObservationIgnored public var onGrokCode: ((GrokLogin) -> Void)?
   /// Called when a clicked chat's window is the shell's to bring forward.
   @ObservationIgnored public var onRaiseWindow: ((RaiseRequest) -> Void)?
 
@@ -274,6 +276,11 @@ public final class EngineClient {
     send(.object(["type": .string("copilot_sign_in")]))
   }
 
+  public func grokSignIn() {
+    grokLogin = GrokLogin(state: "starting")
+    send(.object(["type": .string("grok_sign_in")]))
+  }
+
   /// Changes the config here at once and has the engine persist it.
   public func updateConfig(_ change: (inout NotchConfig) -> Void) {
     var next = config
@@ -384,6 +391,9 @@ public final class EngineClient {
     case .copilotLogin(let login):
       copilotLogin = login
       if login.state == "pending" { onCopilotCode?(login) }
+    case .grokLogin(let login):
+      grokLogin = login
+      if login.state == "pending" { onGrokCode?(login) }
     case .raiseWindow(let request):
       onRaiseWindow?(request)
     case .usageAnalysis(let answer):

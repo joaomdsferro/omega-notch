@@ -33,6 +33,14 @@ pub struct AppConfig {
     /// The same, while a session waits for you.
     #[serde(default = "default_nub_waiting")]
     pub nub_waiting: String,
+    /// How the ring Claude Code and Claude Desktop share shows their two
+    /// logos, by name (see `LOGO_STYLES`); an unknown name falls back to the
+    /// default.
+    #[serde(default = "default_logo_style")]
+    pub claude_logo: String,
+    /// The same, for Grok Bot and Grok.
+    #[serde(default = "default_logo_style")]
+    pub grok_logo: String,
     /// Colour of the notch itself, as `#RRGGBB`, independent of the nub.
     #[serde(default)]
     pub notch_color: String,
@@ -82,6 +90,13 @@ pub const NUB_MOTIONS: [&str; 7] = [
     "none", "shiver", "breathe", "wave", "pulse", "bounce", "stretch",
 ];
 
+/// How a ring two tools share shows their logos: side by side, the main one
+/// with the other as a badge, or the main one alone.
+pub const LOGO_STYLES: [&str; 3] = ["pair", "badge", "single"];
+
+/// Providers that now share another's ring, and whose it is.
+const MERGED: [(&str, &str); 2] = [("claude_desktop", "claude_code"), ("grok", "grok_bot")];
+
 /// The dashboard palettes; the shells hold their colours.
 pub const DASHBOARD_PALETTES: [&str; 3] = ["mono", "vivid", "colorblind"];
 /// Series the dashboard tells apart by colour; later ones reuse the last.
@@ -113,6 +128,10 @@ fn default_nub_working() -> String {
 
 fn default_nub_waiting() -> String {
     "pulse".to_string()
+}
+
+fn default_logo_style() -> String {
+    "pair".to_string()
 }
 
 fn default_notch_color() -> String {
@@ -301,6 +320,8 @@ impl Default for AppConfig {
             idle_color: default_idle_color(),
             nub_working: default_nub_working(),
             nub_waiting: default_nub_waiting(),
+            claude_logo: default_logo_style(),
+            grok_logo: default_logo_style(),
             notch_color: default_notch_color(),
             color_notch: None,
             screen: String::new(),
@@ -406,6 +427,11 @@ impl AppConfig {
         if !NUB_MOTIONS.contains(&self.nub_waiting.as_str()) {
             self.nub_waiting = default_nub_waiting();
         }
+        for logo in [&mut self.claude_logo, &mut self.grok_logo] {
+            if !LOGO_STYLES.contains(&logo.as_str()) {
+                *logo = default_logo_style();
+            }
+        }
         if !is_hex_color(&self.notch_color) {
             self.notch_color = if self.color_notch.unwrap_or(true) {
                 self.idle_color.clone()
@@ -434,6 +460,7 @@ impl AppConfig {
                 self.alerts.muted.insert(id.to_string(), true);
             }
         }
+        self.fold_merged_providers();
         clean_provider_list(&mut self.favorites);
         clean_provider_list(&mut self.notch_order);
         clean_provider_list(&mut self.undetected);
@@ -452,6 +479,25 @@ impl AppConfig {
             self.dashboard_colors.pop();
         }
         self
+    }
+
+    /// Hands what a config says of a provider that lost its own ring to the
+    /// one it shares now: on if either was, in the place either had. A mute
+    /// moves only along with a ring that was the one in use.
+    fn fold_merged_providers(&mut self) {
+        for (from, into) in MERGED {
+            let was_on = self.providers.0.remove(from) == Some(true);
+            let was_muted = self.alerts.muted.remove(from) == Some(true);
+            if was_on && self.providers.0.insert(into.to_string(), true) == Some(false) {
+                self.alerts.muted.insert(into.to_string(), was_muted);
+            }
+            self.undetected.retain(|id| id != from);
+            for list in [&mut self.favorites, &mut self.notch_order] {
+                for id in list.iter_mut().filter(|id| *id == from) {
+                    *id = into.to_string();
+                }
+            }
+        }
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
@@ -587,6 +633,46 @@ mod tests {
         c.providers.set(&ProviderId::Amp, false);
         c.adopt_found_providers(|_| true);
         assert!(!c.provider_enabled(&ProviderId::Amp));
+    }
+
+    #[test]
+    fn a_merged_provider_hands_its_settings_to_the_ring_it_shares() {
+        let c = parse(
+            r#"{"providers":{"claude_code":false,"claude_desktop":true,"grok_bot":true,"grok":false},
+            "favorites":["claude_desktop","codex","claude_code"],"notch_order":["grok","cursor"],
+            "undetected":["grok"]}"#,
+        );
+        assert!(c.provider_enabled(&ProviderId::ClaudeCode));
+        assert!(c.provider_enabled(&ProviderId::GrokBot));
+        assert!(!c.providers.names(&ProviderId::ClaudeDesktop));
+        assert!(!c.providers.names(&ProviderId::Grok));
+        assert_eq!(c.favorites, ["claude_code", "codex"]);
+        assert_eq!(c.notch_order, ["grok_bot", "cursor"]);
+        assert!(c.undetected.is_empty());
+
+        // Both off stays off.
+        let c = parse(r#"{"providers":{"claude_code":false,"claude_desktop":false}}"#);
+        assert!(!c.provider_enabled(&ProviderId::ClaudeCode));
+    }
+
+    #[test]
+    fn a_mute_moves_only_with_the_ring_in_use() {
+        let muted = |code_on: bool| {
+            parse(&format!(
+                r#"{{"providers":{{"claude_code":{code_on},"claude_desktop":true}},
+                "alerts":{{"enabled":true,"sound":true,"muted":{{"claude_desktop":true}}}}}}"#
+            ))
+            .alerts_muted(&ProviderId::ClaudeCode)
+        };
+        assert!(muted(false));
+        assert!(!muted(true));
+    }
+
+    #[test]
+    fn an_unknown_logo_style_falls_back_to_the_pair() {
+        let c = parse(r#"{"claude_logo":"badge","grok_logo":"spinning"}"#);
+        assert_eq!(c.claude_logo, "badge");
+        assert_eq!(c.grok_logo, "pair");
     }
 
     #[test]

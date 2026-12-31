@@ -10,7 +10,7 @@ what you did, what you expected, what happened, the Omega Notch version, your di
 output of `omega-notch-engine doctor`.
 
 **Never share tokens, `~/.claude/.credentials.json`, `~/.codex/auth.json`,
-`~/.local/share/omega-notch/copilot.json`, or the contents of your chats.** Describe the problem
+`~/.local/share/omega-notch/copilot.json` or `grok.json`, or the contents of your chats.** Describe the problem
 instead, or redact screenshots.
 
 Security problems go privately, as [SECURITY.md](SECURITY.md) explains.

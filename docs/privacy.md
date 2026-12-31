@@ -15,8 +15,10 @@
   request says only that it comes from Omega Notch. When it last checked is kept in
   `~/.config/omega-notch/plasma.ini`.
 - The Copilot sign-in made through the notch is kept in `~/.local/share/omega-notch/copilot.json`
-  (mode 600). Settings live in `~/.config/omega-notch/config.json`. On macOS both are in
-  `~/Library/Application Support/omega-notch`.
+  (mode 600). The Grok one is x.ai's own OAuth device flow: you confirm a code on x.ai's page, and the
+  access and refresh tokens it returns are kept in `grok.json` in the same folder (mode 600), renewed
+  there, and sent only to `auth.x.ai` and Grok's usage endpoint. Settings live in
+  `~/.config/omega-notch/config.json`. On macOS they are all in `~/Library/Application Support/omega-notch`.
 - The dashboard's daily token history is kept in `history.db`, in the same folder as the Copilot
   sign-in: token counts per day and model, and per Claude Code session with its title, project
   folder and where it ran. No chat content is kept. Session rows are deleted once they are more than

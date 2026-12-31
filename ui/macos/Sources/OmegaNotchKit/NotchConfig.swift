@@ -131,6 +131,25 @@ public struct NotchConfig: Equatable, Sendable {
     set { if NubMotion.names.contains(newValue) { raw["nub_waiting"] = .string(newValue) } }
   }
 
+  /// How a ring two tools share shows its logos: side by side, the second as
+  /// a badge, or the first alone.
+  public static let logoStyles = ["pair", "badge", "single"]
+
+  private static func logoKey(_ provider: String) -> String {
+    provider == "claude_code" ? "claude_logo" : "grok_logo"
+  }
+
+  /// The style for `claude_code` or `grok_bot`; an unknown name reads as the
+  /// engine's default.
+  public func logoStyle(_ provider: String) -> String {
+    let name = raw[Self.logoKey(provider)]?.string ?? ""
+    return Self.logoStyles.contains(name) ? name : "pair"
+  }
+
+  public mutating func setLogoStyle(_ provider: String, _ style: String) {
+    if Self.logoStyles.contains(style) { raw[Self.logoKey(provider)] = .string(style) }
+  }
+
   public var notchColor: String {
     get { Self.hexOrBlack(raw["notch_color"]?.string) }
     set { if Self.isHexColor(newValue) { raw["notch_color"] = .string(newValue.uppercased()) } }

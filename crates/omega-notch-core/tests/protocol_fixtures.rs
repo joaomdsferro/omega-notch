@@ -329,6 +329,17 @@ fn messages() -> Vec<(&'static str, ServerMessage)> {
             },
         ),
         (
+            "grok_login",
+            ServerMessage::GrokLogin {
+                login: GrokLogin::Pending {
+                    user_code: "ABCD-1234".into(),
+                    verification_uri: "https://accounts.x.ai/oauth2/device?user_code=ABCD-1234"
+                        .into(),
+                    expires_at: at(15, 0),
+                },
+            },
+        ),
+        (
             "raise_window",
             ServerMessage::RaiseWindow {
                 pids: vec![4242, 4100, 1],

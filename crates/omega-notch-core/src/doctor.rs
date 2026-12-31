@@ -59,8 +59,6 @@ pub async fn run_doctor() -> String {
                     projects.display(),
                     projects.exists()
                 );
-            }
-            "claude_desktop" => {
                 let dir = paths::claude_desktop_dir();
                 let _ = writeln!(out, "  desktop: {} exists={}", dir.display(), dir.exists());
             }
@@ -82,6 +80,18 @@ pub async fn run_doctor() -> String {
             }
             "grok_bot" => {
                 let dir = paths::grok_bot_dir();
+                let auth = paths::grok_auth();
+                let _ = writeln!(
+                    out,
+                    "  grok cli auth: {} exists={}",
+                    auth.display(),
+                    auth.exists()
+                );
+                let _ = writeln!(
+                    out,
+                    "  signed in from the notch: {}",
+                    crate::grok_auth::signed_in()
+                );
                 let _ = writeln!(out, "  grokbot: {} exists={}", dir.display(), dir.exists());
                 let db = paths::cursor_state_db();
                 let _ = writeln!(
