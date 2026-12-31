@@ -11,13 +11,13 @@
   - **tokens today** (input, output, cache), the last seven days, and the split per model
   - **recent chats**: title, project, model, tokens spent, and which ones are working or need you.
     Click one to jump to it: the terminal or VS Code window running it, or a new one resuming it
-- **Needs you** (Linux): everything waiting for you, from every tool, in one list at the top of
+- **Needs you**: everything waiting for you, from every tool, in one list at the top of
   whichever card you open: permission requests first, then the sessions stopped the longest. Click
   one to go to it. An amber number on a ring, and an amber dot on the nub, say something is waiting
-- **When a limit runs out** (Linux): if your recent pace empties a limit before it resets, its card
+- **When a limit runs out**: if your recent pace empties a limit before it resets, its card
   and the dashboard say around what time, and one alert comes when that is less than an hour away. It is an estimate
   from the last 45 minutes, shown only when there is enough to go on
-- **Answer Claude from the notch** (Linux, off until you switch it on in Settings → General): when
+- **Answer Claude from the notch** (off until you switch it on in Settings → General): when
   a Claude Code session asks for permission, its card shows the whole command or edit with Allow and
   Deny, and Always when Claude Code offers a rule for it, saying which. The prompt in the terminal stays open too, and whichever you answer first counts. Questions,
   plans and requests too long to show whole are for the terminal

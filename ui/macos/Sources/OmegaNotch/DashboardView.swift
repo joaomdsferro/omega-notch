@@ -447,7 +447,8 @@ struct DashboardView: View {
         ) {
           ForEach(shownReadings) { reading in
             LimitCard(
-              reading: reading, session: client.session(for: reading.provider), now: now,
+              reading: reading, session: client.session(for: reading.provider),
+              forecasts: client.forecasts(for: reading.provider), now: now,
               windowSlots: maxWindows, logoStyle: client.config.logoStyle(reading.provider)
             ) { client.refresh(reading.provider) }
           }

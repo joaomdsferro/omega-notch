@@ -83,8 +83,8 @@ window's name), `runs_out_at` and `resets_at`. It is an estimate, made only
 from enough fresh readings and at most 5 hours ahead. It follows each
 snapshot asked for and is sent again on every change. `limit_ahead`
 carries one of them, once per window, when at least half is used and it runs
-out within the hour; `alerts.limits` and muted providers silence it. Older
-clients ignore both, and so does the macOS app for now.
+out within the hour; `alerts.limits` and muted providers silence it. Older clients ignore
+both.
 
 `permissions_updated` (v6) lists every Claude Code permission request waiting
 for an answer, oldest first. It follows each snapshot asked for and is sent again on every change. Each has `id`, `provider`, `session_id`,
@@ -94,8 +94,7 @@ or the tool's input, with hidden characters spelled out), `whole` and
 denial but not an approval. `always?` says in words which rule Claude Code offers
 to keep for it; answering with `always` allows it and keeps that rule. A request leaves the list when it is answered here
 or in the terminal. `enabled` says whether the hook is in Claude Code's
-settings; `error` says why changing that failed. Older clients ignore it, and
-so does the macOS app for now.
+settings; `error` says why changing that failed. Older clients ignore it.
 
 `limit_reached` (v5) says a provider's headline window (its first) has passed
 80% or reached 100%: `limit` has `provider`, `display_name`, `label` (the

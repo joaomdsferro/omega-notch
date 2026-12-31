@@ -14,6 +14,13 @@ public final class EngineClient {
   public private(set) var sessions: [SessionState] = []
   public private(set) var chats: [ChatSummary] = []
   public private(set) var tokens: [TokenStats] = []
+  /// Limits set to run out before they reset, at their recent pace.
+  public private(set) var forecasts: [LimitForecast] = []
+  /// What Claude Code sessions ask leave to do, oldest first; whether they
+  /// ask here at all; and why switching that did not work.
+  public private(set) var permissions: [PermissionRequest] = []
+  public private(set) var answersPermissions = false
+  public private(set) var permissionsError = ""
   public private(set) var dashboard = Dashboard()
   /// Whether the dashboard is on its way: a request is out and no answer has
   /// come yet.
@@ -40,6 +47,7 @@ public final class EngineClient {
   @ObservationIgnored public var onSessionFinished: ((String, String) -> Void)?
   @ObservationIgnored public var onSessionWaiting: ((String, String) -> Void)?
   @ObservationIgnored public var onLimitReached: ((LimitAlert) -> Void)?
+  @ObservationIgnored public var onLimitAhead: ((LimitForecast) -> Void)?
   /// Called when the device code is ready, to copy it and open GitHub.
   @ObservationIgnored public var onCopilotCode: ((CopilotLogin) -> Void)?
   @ObservationIgnored public var onGrokCode: ((GrokLogin) -> Void)?
@@ -87,6 +95,23 @@ public final class EngineClient {
 
   public func unreadCount(for provider: String) -> Int {
     chats.filter { $0.provider == provider && $0.isUnread }.count
+  }
+
+  /// Every session stopped for you, in any tool, the longest wait first.
+  public var waitingSessions: [WaitingSession] {
+    WaitingSession.all(readings: readings, sessions: sessions, chats: chats, permissions: permissions)
+  }
+
+  /// What waits for you: requests to answer and stopped sessions.
+  public var needsYou: Int { permissions.count + waitingSessions.count }
+
+  public func needsYou(from provider: String) -> Int {
+    permissions.filter { $0.provider == provider }.count
+      + waitingSessions.filter { $0.provider == provider }.count
+  }
+
+  public func forecasts(for provider: String) -> [LimitForecast] {
+    forecasts.filter { $0.provider == provider }
   }
 
   public func tokens(for provider: String) -> TokenStats? {
@@ -225,6 +250,20 @@ public final class EngineClient {
     send(.object(["type": .string("mark_read"), "chats": .array(refs)]))
   }
 
+  /// Answers a request; the engine's next update takes it off the list.
+  public func answerPermission(_ request: PermissionRequest, allow: Bool, always: Bool = false) {
+    send(
+      .object([
+        "type": .string("answer_permission"), "id": .string(request.id), "allow": .bool(allow),
+        "always": .bool(always),
+      ]))
+  }
+
+  /// Adds the hook to Claude Code's settings, or takes it out.
+  public func setAnswersPermissions(_ on: Bool) {
+    send(.object(["type": .string("set_answer_permissions"), "enabled": .bool(on)]))
+  }
+
   /// The window in front: the pid of the app that owns it and its title.
   public func windowFocused(pid: Int32, title: String?) {
     var message: [String: JSONValue] = ["type": .string("window_focused"), "pid": .number(Double(pid))]
@@ -272,6 +311,8 @@ public final class EngineClient {
   private func disconnected() {
     socket = nil
     connected = false
+    // The engine held these; without it only the terminal can answer.
+    permissions = []
     // The answer would come on this connection; it will not now.
     if dashboardLoading {
       dashboardLoading = false
@@ -332,6 +373,15 @@ public final class EngineClient {
         limit.provider, label: Format.limitBanner(limit),
         kind: limit.threshold >= 100 ? "limit_reached" : "limit")
       onLimitReached?(limit)
+    case .forecastsUpdated(let forecasts):
+      self.forecasts = forecasts
+    case .limitAhead(let forecast):
+      triggerPeek(forecast.provider, label: Format.forecastBanner(forecast), kind: "limit")
+      onLimitAhead?(forecast)
+    case .permissionsUpdated(let enabled, let requests, let error):
+      permissions = requests
+      answersPermissions = enabled
+      permissionsError = error ?? ""
     case .configUpdated(let config):
       applyConfig(config)
     case .dashboard(let dashboard):

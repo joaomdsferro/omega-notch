@@ -44,7 +44,7 @@ curl -sS -X POST http://127.0.0.1:17337/hooks/session \
 
 ## Answering permission requests
 
-Settings → General → "Answer from the notch" (Linux) adds this for you, and removes it when
+Settings → General → "Answer from the notch" adds this for you, and removes it when
 switched off:
 
 ```json
@@ -61,5 +61,6 @@ switched off:
 }
 ```
 
-The key is made for you, in `~/.local/share/omega-notch/hook-key`.
+The key is made for you, in `~/.local/share/omega-notch/hook-key`
+(`~/Library/Application Support/omega-notch/hook-key` on macOS).
 If the engine is not running, or no notch is connected, the prompt in the terminal works as usual.

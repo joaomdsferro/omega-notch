@@ -11,6 +11,8 @@ struct RingView: View {
   var reading: UsageReading?
   var sessionKind: SessionKind
   var unread: Int = 0
+  /// What waits for you here, on the same badge in amber: it goes first.
+  var needsYou: Int = 0
   var s: CGFloat
   var surface: String
   /// How a ring two tools share shows its logos (see `ProviderLogo`).
@@ -20,6 +22,7 @@ struct RingView: View {
 
   @State private var refreshing = false
 
+  private var badge: Int { needsYou > 0 ? needsYou : unread }
   private var status: String { reading?.status ?? "offline" }
   private var hasData: Bool { reading?.hasData ?? false }
   private var windows: [UsageWindow] { reading?.windows ?? [] }
@@ -107,20 +110,22 @@ struct RingView: View {
       }
       .frame(width: ringSize, height: ringSize)
       .overlay(alignment: .topTrailing) {
-        if unread > 0 {
-          Text("\(unread)")
+        if badge > 0 {
+          Text("\(badge)")
             .font(.notch(9.5 * s, .bold, tabular: true))
             .foregroundStyle(Color.black)
             .padding(.horizontal, 4 * s)
             .frame(minWidth: 15 * s, minHeight: 15 * s)
-            .background(Capsule().fill(Theme.unread))
+            .background(Capsule().fill(needsYou > 0 ? Theme.waiting : Theme.unread))
             .overlay(Capsule().strokeBorder(Color(hex: surface), lineWidth: 1.5 * s))
             .offset(x: 3 * s, y: -2 * s)
             .transition(.scale.combined(with: .opacity))
-            .accessibilityLabel("\(unread) finished \(unread == 1 ? "chat" : "chats") to read")
+            .accessibilityLabel(
+              needsYou > 0
+                ? "\(needsYou) waiting for you" : "\(unread) finished \(unread == 1 ? "chat" : "chats") to read")
         }
       }
-      .animation(.easeOut(duration: 0.2), value: unread)
+      .animation(.easeOut(duration: 0.2), value: badge)
       .scaleEffect(hovered ? 1.06 : 1)
       .animation(.easeOut(duration: 0.14), value: hovered)
 

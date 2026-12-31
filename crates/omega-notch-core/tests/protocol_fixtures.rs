@@ -56,6 +56,16 @@ fn session(kind: SessionKind) -> SessionState {
     }
 }
 
+fn forecast() -> LimitForecast {
+    LimitForecast {
+        provider: ProviderId::ClaudeCode,
+        display_name: "Claude Code".into(),
+        label: "Current session".into(),
+        runs_out_at: at(16, 40),
+        resets_at: at(18, 50),
+    }
+}
+
 fn chat() -> ChatSummary {
     ChatSummary {
         provider: ProviderId::ClaudeCode,
@@ -176,6 +186,37 @@ fn messages() -> Vec<(&'static str, ServerMessage)> {
                     threshold: 80,
                     resets_at: Some(at(18, 50)),
                 },
+            },
+        ),
+        (
+            "forecasts_updated",
+            ServerMessage::ForecastsUpdated {
+                forecasts: vec![forecast()],
+            },
+        ),
+        (
+            "limit_ahead",
+            ServerMessage::LimitAhead {
+                forecast: forecast(),
+            },
+        ),
+        (
+            "permissions_updated",
+            ServerMessage::PermissionsUpdated {
+                enabled: true,
+                requests: vec![PermissionRequest {
+                    id: "8f14e45f-ceea-467f-a0e6-6f1b2c3d4e5f".into(),
+                    provider: ProviderId::ClaudeCode,
+                    session_id: "session-1".into(),
+                    project: Some("omega-notch".into()),
+                    tool: "Bash".into(),
+                    description: Some("Run the tests".into()),
+                    detail: "cargo test --workspace".into(),
+                    whole: true,
+                    always: Some("Bash(cargo test *) in this project".into()),
+                    requested_at: at(14, 42),
+                }],
+                error: None,
             },
         ),
         (

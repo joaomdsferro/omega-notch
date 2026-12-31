@@ -281,6 +281,8 @@ struct DashRing: View {
 struct LimitCard: View {
   var reading: UsageReading
   var session: SessionState?
+  /// Limits heading to run out before they reset.
+  var forecasts: [LimitForecast] = []
   var now: Date
   var windowSlots: Int
   var logoStyle: String
@@ -357,13 +359,17 @@ struct LimitCard: View {
           Rectangle().fill(Theme.hairline).frame(height: 1)
           ForEach(Array(reading.windows.enumerated()), id: \.offset) { _, window in
             let pct = max(0, min(100, window.usedPct))
+            let out = reading.status == "ok"
+              ? forecasts.first { $0.label == window.label }?.runsOut(before: window.resetsAt, now: now) : nil
+            let reset = Format.resetsIn(window.resetsAt, now: now).replacingOccurrences(of: "Resets ", with: "")
             VStack(spacing: 8) {
               HStack(alignment: .firstTextBaseline) {
                 Text(window.label.isEmpty ? "Usage" : window.label).font(.notch(Theme.typeLabel))
                   .foregroundStyle(Theme.textSecondary).lineLimit(1)
                 Spacer(minLength: 12)
-                Text(Format.resetsIn(window.resetsAt, now: now).replacingOccurrences(of: "Resets ", with: ""))
-                  .font(.notch(11, tabular: true)).foregroundStyle(Theme.textTertiary)
+                Text(out.map { "out ~\(Format.formatted($0, "HH:mm"))  ·  resets \(reset)" } ?? reset)
+                  .font(.notch(11, tabular: true)).foregroundStyle(out == nil ? Theme.textTertiary : Theme.watch)
+                  .lineLimit(1)
                 Text("\(Int(pct.rounded()))%").font(.notch(12, .semibold, tabular: true))
                   .foregroundStyle(Theme.text)
               }

@@ -55,11 +55,12 @@ struct NotchView: View {
         .fill(Color(hex: model.config.idleColor).opacity(pose.fade))
         .frame(width: frame.width, height: frame.height)
         .overlay {
-          // Finished chats to read: a dot on the nub, in a colour that reads
+          // Something waiting for you, or finished chats to read: a dot on
+          // the nub, in a colour that reads
           // on whatever colour the nub is, breathing so the eye finds it.
-          if unreadCount > 0 {
+          if unreadCount > 0 || client.needsYou > 0 {
             Circle()
-              .fill(Theme.markColor(model.config.idleColor))
+              .fill(Theme.markColor(model.config.idleColor, needsYou: client.needsYou > 0))
               .frame(width: depth * 0.7, height: depth * 0.7)
               .breathing(true, period: 2.2)
           }
@@ -78,12 +79,13 @@ struct NotchView: View {
   }
 
   /// With the notch tucked behind a camera housing there is no nub, and no
-  /// pixels in the housing: chats to read show as a green dot just below it.
+  /// pixels in the housing: what waits for you, or chats to read, show as a
+  /// dot just below it.
   @ViewBuilder private var unreadDot: some View {
-    if model.onHousing && !model.revealed && unreadCount > 0 {
+    if model.onHousing && !model.revealed && (unreadCount > 0 || client.needsYou > 0) {
       let size = 7 * s
       Circle()
-        .fill(Theme.unread)
+        .fill(client.needsYou > 0 ? Theme.waiting : Theme.unread)
         .frame(width: size, height: size)
         // Over the desktop, where the colour is anyone's: a dark ring and a
         // light one, so the dot reads on any wallpaper.
@@ -138,6 +140,7 @@ struct NotchView: View {
         reading: reading,
         sessionKind: reading.flatMap { client.session(for: $0.provider)?.kind } ?? .idle,
         unread: reading.map { client.unreadCount(for: $0.provider) } ?? 0,
+        needsYou: reading.map { client.needsYou(from: $0.provider) } ?? 0,
         s: s,
         surface: model.notchColor,
         logoStyle: model.config.logoStyle(reading?.provider ?? ""),
@@ -266,7 +269,12 @@ struct NotchView: View {
         bannerKind: client.peekOpen && model.cardProvider == client.peekProvider ? client.peekKind : "",
         bannerLabel: client.peekLabel,
         hoveredChat: model.hoveredChat,
-        placeChat: { id, frame in model.chatFrames[id] = frame }
+        placeChat: { id, frame in model.chatFrames[id] = frame },
+        active: model.cardActive,
+        inView: model.cardFits,
+        blockChat: { id, blocked in
+          if blocked { model.blockedChats.insert(id) } else { model.blockedChats.remove(id) }
+        }
       )
       .fixedSize(horizontal: false, vertical: true)
       .onGeometryChange(for: CGSize.self, of: \.size) { model.cardSize = $0 }

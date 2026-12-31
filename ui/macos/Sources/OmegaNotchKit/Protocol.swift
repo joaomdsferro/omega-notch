@@ -360,6 +360,13 @@ public enum ServerMessage: Sendable {
   case sessionWaiting(SessionState)
   /// A usage threshold passed, to be announced (v5).
   case limitReached(LimitAlert)
+  /// Limits set to run out before they reset (v6).
+  case forecastsUpdated([LimitForecast])
+  /// One of them is near, to be announced (v6).
+  case limitAhead(LimitForecast)
+  /// Every permission request waiting for an answer, whether they come here
+  /// at all, and why changing that failed (v6).
+  case permissionsUpdated(enabled: Bool, requests: [PermissionRequest], error: String?)
   case configUpdated(JSONValue)
   case dashboard(Dashboard)
   case copilotLogin(CopilotLogin)
@@ -424,6 +431,13 @@ extension ServerMessage {
   private struct ReadingBody: Decodable { var reading: UsageReading }
   private struct SessionBody: Decodable { var session: SessionState }
   private struct LimitBody: Decodable { var limit: LimitAlert }
+  private struct ForecastsBody: Decodable { var forecasts: [LimitForecast] }
+  private struct ForecastBody: Decodable { var forecast: LimitForecast }
+  private struct PermissionsBody: Decodable {
+    var enabled: Bool
+    var requests: [PermissionRequest]
+    var error: String?
+  }
   private struct ConfigBody: Decodable { var config: JSONValue }
   private struct HelloBody: Decodable { var `protocol`: Int }
   private struct ErrorBody: Decodable { var message: String }
@@ -466,6 +480,13 @@ extension ServerMessage {
       return .sessionWaiting(try d.decode(SessionBody.self, from: line).session)
     case "limit_reached":
       return .limitReached(try d.decode(LimitBody.self, from: line).limit)
+    case "forecasts_updated":
+      return .forecastsUpdated(try d.decode(ForecastsBody.self, from: line).forecasts)
+    case "limit_ahead":
+      return .limitAhead(try d.decode(ForecastBody.self, from: line).forecast)
+    case "permissions_updated":
+      let p = try d.decode(PermissionsBody.self, from: line)
+      return .permissionsUpdated(enabled: p.enabled, requests: p.requests, error: p.error)
     case "config_updated":
       return .configUpdated(try d.decode(ConfigBody.self, from: line).config)
     case "dashboard":

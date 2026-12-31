@@ -249,9 +249,9 @@ enum Theme {
   /// The colour of a mark on a surface of any colour: the unread colour
   /// when it reads there, the ink otherwise. A blue dot on a blue nub is
   /// invisible, and the nub's colour is the user's to choose.
-  static func markColor(_ surface: String) -> Color {
-    let unreadHex = tokens.hex["unread"] ?? "#FFFFFF"
-    return contrast(unreadHex, surface) >= 3 ? unread : readableInk(surface)
+  static func markColor(_ surface: String, needsYou: Bool) -> Color {
+    let hex = tokens.hex[needsYou ? "waiting" : "unread"] ?? "#FFFFFF"
+    return contrast(hex, surface) >= 3 ? (needsYou ? waiting : unread) : readableInk(surface)
   }
 
   static func rgb(_ hex: String) -> (Double, Double, Double) {
