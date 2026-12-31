@@ -77,7 +77,7 @@ struct SettingsSwitch: View {
           Text(subtitle)
             .font(.notch(12))
             .foregroundStyle(subtitleIsError ? Theme.critical : Theme.textSecondary)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
         }
       }
       Spacer(minLength: 12)
