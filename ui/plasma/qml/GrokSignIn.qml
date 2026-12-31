@@ -70,7 +70,7 @@ Column {
 
             Text {
                 width: parent.width
-                text: "Check that the x.ai page that just opened shows this code, then confirm. It is already copied, in case the page asks for it."
+                text: "Check that the x.ai page that just opened shows this code, then confirm. It is already copied, in case the page asks for it. The ring fills in by itself a few seconds later."
                 color: Theme.textSecondary
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

@@ -748,7 +748,7 @@ struct GrokSignIn: View {
         if state == "pending", let login = client.grokLogin {
           VStack(alignment: .leading, spacing: 10) {
             Text(
-              "Check that the x.ai page that just opened shows this code, then confirm. It is already copied, in case the page asks for it."
+              "Check that the x.ai page that just opened shows this code, then confirm. It is already copied, in case the page asks for it. The ring fills in by itself a few seconds later."
             )
               .font(.notch(12)).foregroundStyle(Theme.textSecondary)
             Text(login.userCode ?? "")
