@@ -1839,6 +1839,24 @@ Window {
                 visible: root.tab === "providers"
                 width: parent.width
             }
+            Card {
+                visible: root.tab === "providers" && copilot.wanted
+                heading: "GitHub Copilot"
+
+                CopilotSignIn {
+                    id: copilot
+                    width: parent.width
+                }
+            }
+            Card {
+                visible: root.tab === "providers" && grok.wanted
+                heading: "Grok"
+
+                GrokSignIn {
+                    id: grok
+                    width: parent.width
+                }
+            }
             Shortcut {
                 sequence: StandardKey.Find
                 enabled: root.tab === "providers"
@@ -1946,24 +1964,6 @@ Window {
                             onClicked: Engine.moveInNotch(orderRow.modelData.id, 1)
                         }
                     }
-                }
-            }
-            Card {
-                visible: root.tab === "providers" && copilot.visible
-                heading: "GitHub Copilot"
-
-                CopilotSignIn {
-                    id: copilot
-                    width: parent.width
-                }
-            }
-            Card {
-                visible: root.tab === "providers" && grok.visible
-                heading: "Grok"
-
-                GrokSignIn {
-                    id: grok
-                    width: parent.width
                 }
             }
 
