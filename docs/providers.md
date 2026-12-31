@@ -4,16 +4,14 @@ Where each tool's numbers come from. Everything except the usage endpoints is re
 
 | | Limits | Live sessions | Chats | Tokens |
 |---|---|---|---|---|
-| **Claude Code** | OAuth usage endpoint (sign-in from the login Keychain on macOS) | `~/.claude/sessions/*.json` | `~/.claude/projects/**/*.jsonl` | the same transcripts |
+| **Claude** (Claude Code, Claude Desktop) | OAuth usage endpoint with Claude Code's sign-in (from the login Keychain on macOS); without one, `~/.config/Claude/plan-usage-history.json`, which has no reset times | `~/.claude/sessions/*.json` | `~/.claude/projects/**/*.jsonl` | the same transcripts |
 | **Cursor** | usage summary endpoint | composer live flags + open agent transcripts (`turn_ended`) | `composerHeaders` + `composerData` model in `state.vscdb` | usage-events API (in/out/cache); context % and lines on chats |
-| **Claude Desktop** | `~/.config/Claude/plan-usage-history.json` (no reset times) | — | — | — |
 | **GitHub Copilot** | `copilot_internal/user` endpoint (premium requests, or chat/completions on Free) | VS Code Copilot Chat transcripts (best effort) | — | — |
 | **Codex** | `wham/usage` endpoint (5h + weekly, or monthly on Free) with the ChatGPT sign-in from `~/.codex/auth.json` | — | `~/.codex/session_index.jsonl` + rollout `session_meta` / `turn_context` (incl. model) | — |
 | **OpenCode** | the sub-provider's own limits when known (Anthropic, GitHub Copilot); its local data otherwise | — | `~/.local/share/opencode/opencode.db` (model per session) | the same database, last 7 days |
-| **Grok Bot** | `GetSandUsageStatus` on Cursor's dashboard API (weekly included usage), with your Cursor sign-in | the roster's last activity vs your last look (best effort: working until a reply becomes unread) | the sand store's bot roster (`~/.config/Grok Bot/sand-client-persistence`), name, last message and unread mark per bot | — |
+| **Grok** (Grok Bot, Grok CLI) | `GetSandUsageStatus` on Cursor's dashboard API (weekly included usage), with your Cursor sign-in; without one, `cli-chat-proxy.grok.com` credits with the Grok CLI's `~/.grok/auth.json` (renewed in memory) | the roster's last activity vs your last look (best effort: working until a reply becomes unread) | the sand store's bot roster (`~/.config/Grok Bot/sand-client-persistence`), name, last message and unread mark per bot | — |
 | **Antigravity** | `agy usage --output-format json` (5h + weekly, for Gemini and for the Claude and GPT models), at most every 2 minutes | — | — | — |
 | **Kimi** | `api.kimi.com/coding/v1/usages` with the Kimi Code CLI's OAuth session (`~/.kimi-code/credentials/kimi-code.json`) | — | — | — |
-| **Grok** | `cli-chat-proxy.grok.com` credits, with Grok CLI's `~/.grok/auth.json` (renewed in memory) | — | — | — |
 | **Amp** | `ampcode.com/api/internal` balance, with the Amp CLI's key (`~/.local/share/amp/secrets.json`) | — | — | — |
 | **Apify** | `api.apify.com/v2/users/me/limits` (monthly spend against the account cap), with `APIFY_TOKEN` or `~/.apify/auth.json` | — | — | — |
 | **Kiro** | `kiro-cli chat --no-interactive /usage`, parsed from its card | — | — | — |
@@ -21,6 +19,9 @@ Where each tool's numbers come from. Everything except the usage endpoints is re
 | **GLM** | Z.ai's quota monitor, with a GLM Coding Plan key from `~/.claude/settings.json` or opencode's sign-in | — | — | — |
 | **Command Code** | `/alpha` usage, credits and subscription, with `~/.commandcode/auth.json` | — | — | — |
 | **Devin** | `GetUserStatus`, with Devin Desktop's store or `devin auth login`'s credentials | — | — | — |
+
+Two tools on the same plan share a ring. The first one's numbers are shown, and the second's stand in
+only while the first has no sign-in. Settings → Notch → Shared logos picks how the ring shows both.
 
 Claude Code and Codex accounts kept apart in `~/.claude-<name>` and `~/.codex-<name>` get their own
 ring, their own chats and their own token totals: the id is `claude_code-<name>` or `codex-<name>`,

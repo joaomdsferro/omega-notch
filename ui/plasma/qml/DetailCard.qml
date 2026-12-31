@@ -131,10 +131,10 @@ Item {
             width: parent.width
             height: 20 * root.scale_
 
-            ProviderGlyph {
+            ProviderLogo {
                 id: glyph
-                width: 18 * root.scale_
-                height: width
+                inline: true
+                size: 18 * root.scale_
                 anchors.verticalCenter: parent.verticalCenter
                 provider: root.reading ? root.reading.provider : ""
             }

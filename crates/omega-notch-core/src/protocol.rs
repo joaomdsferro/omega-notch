@@ -18,9 +18,12 @@ pub struct ProviderId(Cow<'static, str>);
 #[allow(non_upper_case_globals)]
 impl ProviderId {
     pub const Cursor: Self = Self(Cow::Borrowed("cursor"));
+    /// Claude Code, and the ring it shares with Claude Desktop.
     pub const ClaudeCode: Self = Self(Cow::Borrowed("claude_code"));
+    /// Read for `claude_code`'s ring; not a provider of its own.
     pub const ClaudeDesktop: Self = Self(Cow::Borrowed("claude_desktop"));
     pub const Copilot: Self = Self(Cow::Borrowed("copilot"));
+    /// Grok Bot, and the ring it shares with the Grok CLI.
     pub const GrokBot: Self = Self(Cow::Borrowed("grok_bot"));
     pub const Codex: Self = Self(Cow::Borrowed("codex"));
     /// The opencode TUI; whichever sub-provider it is signed in to shows in
@@ -28,6 +31,7 @@ impl ProviderId {
     pub const OpenCode: Self = Self(Cow::Borrowed("opencode"));
     pub const Antigravity: Self = Self(Cow::Borrowed("antigravity"));
     pub const Kimi: Self = Self(Cow::Borrowed("kimi"));
+    /// Read for `grok_bot`'s ring; not a provider of its own.
     pub const Grok: Self = Self(Cow::Borrowed("grok"));
     pub const Amp: Self = Self(Cow::Borrowed("amp"));
     pub const Apify: Self = Self(Cow::Borrowed("apify"));
@@ -52,10 +56,10 @@ impl ProviderId {
     pub fn display_name(&self) -> &str {
         match self.as_str() {
             "cursor" => "Cursor",
-            "claude_code" => "Claude Code",
+            "claude_code" => "Claude",
             "claude_desktop" => "Claude Desktop",
             "copilot" => "GitHub Copilot",
-            "grok_bot" => "Grok Bot",
+            "grok_bot" => "Grok",
             "codex" => "Codex",
             "opencode" => "OpenCode",
             "antigravity" => "Antigravity",

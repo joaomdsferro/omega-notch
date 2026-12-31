@@ -140,6 +140,7 @@ struct NotchView: View {
         unread: reading.map { client.unreadCount(for: $0.provider) } ?? 0,
         s: s,
         surface: model.notchColor,
+        logoStyle: model.config.logoStyle(reading?.provider ?? ""),
         hovered: reading != nil && model.hoveredProvider == reading?.provider
       ) {
         if let provider = reading?.provider { client.refresh(provider) }

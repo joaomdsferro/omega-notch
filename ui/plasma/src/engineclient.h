@@ -44,6 +44,8 @@ class EngineClient : public QObject
     // How the nub moves while a session works, and while one waits for you.
     Q_PROPERTY(QString nubWorking READ nubWorking NOTIFY configChanged)
     Q_PROPERTY(QString nubWaiting READ nubWaiting NOTIFY configChanged)
+    Q_PROPERTY(QString claudeLogo READ claudeLogo NOTIFY configChanged)
+    Q_PROPERTY(QString grokLogo READ grokLogo NOTIFY configChanged)
     Q_PROPERTY(QString idleColor READ idleColor NOTIFY configChanged)
     Q_PROPERTY(QString notchColor READ notchColor NOTIFY configChanged)
     // The dashboard's palette by name, and colours set over it per series
@@ -133,6 +135,8 @@ public:
     double idleSize() const { return m_idleSize; }
     QString nubWorking() const { return m_nubWorking; }
     QString nubWaiting() const { return m_nubWaiting; }
+    QString claudeLogo() const { return m_claudeLogo; }
+    QString grokLogo() const { return m_grokLogo; }
     QString idleColor() const { return m_idleColor; }
     QString notchColor() const { return m_notchColor; }
     QString dashboardPalette() const { return m_dashboardPalette; }
@@ -195,6 +199,8 @@ public:
     Q_INVOKABLE void setIdleSize(double size);
     Q_INVOKABLE void setNubWorking(const QString &motion);
     Q_INVOKABLE void setNubWaiting(const QString &motion);
+    Q_INVOKABLE void setClaudeLogo(const QString &style);
+    Q_INVOKABLE void setGrokLogo(const QString &style);
     Q_INVOKABLE void setIdleColor(const QString &color);
     Q_INVOKABLE void setNotchColor(const QString &color);
     Q_INVOKABLE void setDashboardPalette(const QString &name);
@@ -327,6 +333,8 @@ private:
     double m_idleSize = 1.0;
     QString m_nubWorking = QStringLiteral("shiver");
     QString m_nubWaiting = QStringLiteral("pulse");
+    QString m_claudeLogo = QStringLiteral("pair");
+    QString m_grokLogo = QStringLiteral("pair");
     QString m_idleColor = QStringLiteral("#000000");
     QString m_notchColor = QStringLiteral("#000000");
     QString m_dashboardPalette = QStringLiteral("mono");

@@ -267,10 +267,12 @@ per-model price table (cache-aware) — never a bill.
 ## Provider ids
 
 Ids are strings; the engine's registry currently fetches `cursor` ·
-`claude_code` · `claude_desktop` · `copilot` · `grok_bot` · `codex` ·
-`opencode` · `antigravity` · `kimi` · `grok` · `apify` · `devin` · `amp` ·
+`claude_code` · `copilot` · `grok_bot` · `codex` ·
+`opencode` · `antigravity` · `kimi` · `apify` · `devin` · `amp` ·
 `kiro` · `kilo` · `glm` · `command_code`, with `claude_web` · `chatgpt_web` · `gemini_web`
-reserved for future shells. A shell reads the live list from a snapshot's
+reserved for future shells. `claude_code` also stands for Claude Desktop and
+`grok_bot` for the Grok CLI: `claude_desktop` and `grok` are no longer listed, and
+a config that names them is folded into the two. A shell reads the live list from a snapshot's
 `providers`.
 
 A Claude Code or Codex account kept in `~/.claude-<slug>` or `~/.codex-<slug>`

@@ -830,6 +830,77 @@ Window {
         }
     }
 
+    // The ways a shared ring can show its two logos, each on the notch's own
+    // colour as the ring draws it.
+    component LogoPicker: Row {
+        id: logoPicker
+        property string provider: ""
+        property string value: ""
+        signal picked(string value)
+
+        width: parent.width
+        spacing: 6
+
+        Repeater {
+            model: [
+                { value: "pair", label: "Side by side" },
+                { value: "badge", label: "Badge" },
+                { value: "single", label: "One logo" }
+            ]
+            delegate: Rectangle {
+                id: logoTile
+                required property var modelData
+                readonly property bool chosen: modelData.value === logoPicker.value
+
+                width: (logoPicker.width - logoPicker.spacing * 2) / 3
+                height: 78
+                radius: 10
+                color: chosen ? Theme.controlChosen
+                     : logoHover.hovered ? Theme.panelHover : Theme.controlFill
+                border.width: chosen ? 1 : 0
+                border.color: "#40FFFFFF"
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: modelData.label
+                Accessible.checked: chosen
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 9
+                    width: 40
+                    height: 40
+                    radius: 20
+                    color: Engine.notchColor
+
+                    ProviderLogo {
+                        anchors.centerIn: parent
+                        size: 19
+                        provider: logoPicker.provider
+                        style: logoTile.modelData.value
+                        color: Theme.ink(parent.color)
+                        surface: parent.color
+                    }
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 9
+                    text: logoTile.modelData.label
+                    color: logoTile.chosen ? Theme.text : Theme.textSecondary
+                    font.pixelSize: 11
+                    font.weight: logoTile.chosen ? Font.DemiBold : Font.Normal
+                }
+
+                HoverHandler {
+                    id: logoHover
+                    cursorShape: Qt.PointingHandCursor
+                }
+                TapHandler { onTapped: logoPicker.picked(logoTile.modelData.value) }
+            }
+        }
+    }
+
     // A sound for one alert: a menu of the theme's sounds, and a button to
     // hear the chosen one. Picking a sound plays it too.
     component SoundPicker: Item {
@@ -1732,6 +1803,32 @@ Window {
                         enabled_: Engine.autoHide
                         value: Engine.nubWaiting
                         onPicked: (value) => Engine.setNubWaiting(value)
+                    }
+                }
+            }
+            Card {
+                visible: root.tab === "notch"
+                heading: "Shared logos"
+
+                FormRow {
+                    divider: false
+                    title: "Claude"
+                    hint: "Claude Code and Claude share one ring"
+
+                    LogoPicker {
+                        provider: "claude_code"
+                        value: Engine.claudeLogo
+                        onPicked: (value) => Engine.setClaudeLogo(value)
+                    }
+                }
+                FormRow {
+                    title: "Grok"
+                    hint: "Grok Bot and Grok share one ring"
+
+                    LogoPicker {
+                        provider: "grok_bot"
+                        value: Engine.grokLogo
+                        onPicked: (value) => Engine.setGrokLogo(value)
                     }
                 }
             }

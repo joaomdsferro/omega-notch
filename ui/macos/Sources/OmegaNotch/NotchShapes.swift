@@ -84,6 +84,55 @@ struct ProviderGlyph: View {
   }
 }
 
+/// The logo of a ring, as in ui/plasma/qml/ProviderLogo.qml. Two tools can
+/// share one, and then `style` says how both show. `inline` is for a title,
+/// where there is room for both at full size.
+struct ProviderLogo: View {
+  var provider: String
+  var style: String
+  var size: CGFloat
+  var color: Color
+  var inline = false
+
+  var body: some View {
+    if let partner = ProviderMarks.partner(provider) {
+      if inline {
+        HStack(spacing: size * 0.3) {
+          glyph(provider, 1)
+          if style != "badge" { glyph(partner, 1) }
+        }
+      } else if style == "pair" {
+        ZStack {
+          glyph(provider, 0.74).offset(x: -size * 0.41)
+          glyph(partner, 0.74).offset(x: size * 0.41)
+        }
+        .frame(width: size, height: size)
+      } else if style == "badge" {
+        ZStack {
+          ZStack {
+            glyph(provider, 0.88).offset(x: -size * 0.12, y: -size * 0.12)
+            // Keeps the badge clear of the mark under it.
+            Circle().frame(width: size * 0.68, height: size * 0.68)
+              .offset(x: size * 0.4, y: size * 0.4)
+              .blendMode(.destinationOut)
+          }
+          .compositingGroup()
+          glyph(partner, 0.52).offset(x: size * 0.4, y: size * 0.4)
+        }
+        .frame(width: size, height: size)
+      } else {
+        glyph(provider, 1)
+      }
+    } else {
+      glyph(provider, 1)
+    }
+  }
+
+  private func glyph(_ id: String, _ scale: CGFloat) -> some View {
+    ProviderGlyph(provider: id, color: color).frame(width: size * scale, height: size * scale)
+  }
+}
+
 /// One bot's avatar, as Grok Bot draws it: a shape in a colour with two eye
 /// slots, all named by the bot's roster row (`blob`, `cloud`… in `orange`,
 /// `blue`…). Shapes are our own 24x24 silhouettes; an unknown or missing

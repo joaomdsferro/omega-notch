@@ -49,8 +49,8 @@ struct SettingsView: View {
 
   /// Used until the engine's first snapshot arrives; the registry in it wins.
   private static let fallbackProviders = [
-    ("cursor", "Cursor"), ("claude_code", "Claude Code"), ("claude_desktop", "Claude Desktop"),
-    ("copilot", "GitHub Copilot"), ("grok_bot", "Grok Bot"), ("codex", "Codex"),
+    ("cursor", "Cursor"), ("claude_code", "Claude"),
+    ("copilot", "GitHub Copilot"), ("grok_bot", "Grok"), ("codex", "Codex"),
     ("opencode", "OpenCode"),
   ]
 
@@ -284,6 +284,18 @@ struct SettingsView: View {
             ? "Waiting for your answer takes over from working. Hover a motion for what it does."
             : "Used only while Hide when idle is on.")
       }
+    }
+
+    SettingsSection(heading: "Shared logos") {
+      FieldLabel(text: "Claude")
+      LogoPicker(provider: "claude_code", value: config.logoStyle("claude_code")) { value in
+        update { $0.setLogoStyle("claude_code", value) }
+      }
+      FieldLabel(text: "Grok")
+      LogoPicker(provider: "grok_bot", value: config.logoStyle("grok_bot")) { value in
+        update { $0.setLogoStyle("grok_bot", value) }
+      }
+      Hint(text: "Claude Code and Claude share one ring, and so do Grok Bot and Grok.")
     }
   }
 

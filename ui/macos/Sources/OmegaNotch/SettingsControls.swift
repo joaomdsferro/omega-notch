@@ -834,6 +834,65 @@ struct MotionPicker: View {
   }
 }
 
+/// The ways a shared ring can show its two logos, side by side; the chosen one
+/// raised.
+struct LogoPicker: View {
+  var provider: String
+  var value: String
+  var pick: (String) -> Void
+
+  var body: some View {
+    HStack(spacing: 6) {
+      ForEach(NotchConfig.logoStyles, id: \.self) { style in
+        LogoTile(provider: provider, style: style, chosen: style == value) { pick(style) }
+      }
+    }
+  }
+
+  private struct LogoTile: View {
+    var provider: String
+    var style: String
+    var chosen: Bool
+    var action: () -> Void
+
+    @State private var hovered = false
+
+    private var label: String {
+      switch style {
+      case "badge": "Badge"
+      case "single": "One logo"
+      default: "Side by side"
+      }
+    }
+
+    var body: some View {
+      let ink = chosen ? Theme.text : Theme.textSecondary
+      VStack(spacing: 10) {
+        ProviderLogo(provider: provider, style: style, size: 21, color: ink)
+        Text(label)
+          .font(.notch(11, chosen ? .semibold : .regular))
+          .foregroundStyle(ink)
+          .lineLimit(1)
+      }
+      .frame(maxWidth: .infinity)
+      .frame(height: 72)
+      .background(
+        RoundedRectangle(cornerRadius: 10)
+          .fill(chosen ? Theme.controlChosen : hovered ? Theme.panelHover : Theme.controlFill)
+          .strokeBorder(Color.white.opacity(chosen ? 0x40 / 255 : 0), lineWidth: 1)
+      )
+      .animation(.easeOut(duration: 0.12), value: chosen)
+      .contentShape(Rectangle())
+      .onHover { hovered = $0 }
+      .clickable()
+      .onTapGesture(perform: action)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(label)
+      .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+    }
+  }
+}
+
 /// The themes, one row each: the theme's own colours as a preview, its name,
 /// and a mark on the one in use.
 struct ThemePicker: View {

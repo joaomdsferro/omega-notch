@@ -6,6 +6,16 @@ public enum ProviderMarks {
   /// Grok Bot's eyes are holes, so it fills even-odd.
   public static func evenOdd(_ provider: String) -> Bool { provider == "grok_bot" }
 
+  /// The second tool on a ring two of them share. A profile is one tool's
+  /// account, so it has none.
+  public static func partner(_ provider: String) -> String? {
+    switch provider {
+    case "claude_code": return "claude_desktop"
+    case "grok_bot": return "grok"
+    default: return nil
+    }
+  }
+
   /// A profile (`claude_code-work`) wears its base provider's mark.
   static func base(_ provider: String) -> String {
     if provider.hasPrefix("claude_code-") { return "claude_code" }
