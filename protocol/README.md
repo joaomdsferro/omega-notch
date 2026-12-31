@@ -55,7 +55,7 @@ The socket path can be overridden with `OMEGA_NOTCH_SOCKET`.
 | `forecasts_updated` | `forecasts` |
 | `limit_ahead` | `forecast` |
 | `permissions_updated` | `enabled`, `requests`, `error?` |
-| `limit_reached` | `limit` |
+| `limit_reached`, `limit_back` | `limit` |
 | `config_updated` | `config` |
 | `raise_window` | `pids`, `hints`, `tty?` |
 | `usage_analysis` | `state`, `model`, `text`, `request` |
@@ -103,6 +103,15 @@ threshold is sent once, and again only after usage falls 10 points below it
 (a new window); the engine's first reading of a provider sets the starting
 point without one. Muted providers, and `alerts.limits` off, send none. Older
 clients ignore it.
+
+`limit_back` (v6) says a limit that had run out has room again, once every
+window of that provider is under 90%. `limit` has the same fields: `label` is
+the window that ran out, `used_pct` the tightest one now. The same settings
+silence it, and older clients ignore it.
+
+`config.alerts.paused_until`, when present, is the time until which shells
+announce nothing: no sound, no notification, no notch opening by itself. The
+engine keeps sending every message, and a time in the past means not paused.
 
 `snapshot` carries `providers`: every provider the engine can fetch, in
 display order, each `{ "id": "claude_code", "display_name": "Claude Code",

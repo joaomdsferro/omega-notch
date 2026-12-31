@@ -38,6 +38,7 @@ final class FormatTests: XCTestCase {
     limit.resetsAt = nil
     XCTAssertEqual(Format.limitAlert(limit, now: now), "Claude Code: Current session limit reached")
     XCTAssertEqual(Format.limitBanner(limit), "Current session limit reached")
+    XCTAssertEqual(Format.limitBackBanner(limit), "Current session is available again")
   }
 
   func testAgoAndResets() {

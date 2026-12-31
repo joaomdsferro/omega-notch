@@ -468,10 +468,11 @@ struct SettingsView: View {
         title: "Notify me", subtitle: "When a session finishes or stops to ask you something",
         isOn: config.alertsEnabled
       ) { on in update { $0.alertsEnabled = on } }
+      if config.alertsEnabled { pause }
       SettingsSwitch(
         title: "Usage limits",
         subtitle: config.alertsEnabled
-          ? "When a provider passes 80%, reaches 100%, or is about to run out before it resets"
+          ? "When a provider passes 80%, reaches 100%, is about to run out before it resets, or is available again"
           : "Notifications are off",
         isOn: config.limitAlerts
       ) { on in update { $0.limitAlerts = on } }
@@ -536,6 +537,40 @@ struct SettingsView: View {
           open: $openSound
         ) { name in update { $0.soundWaiting = name } }
       }
+    }
+  }
+
+  /// Every alert silenced for a while. Redrawn now and then, so it stops
+  /// saying "paused" when the pause ends by itself.
+  private var pause: some View {
+    TimelineView(.periodic(from: .now, by: 15)) { time in
+      let until = config.alertsPaused(at: time.date) ? config.alertsPausedUntil : nil
+      HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Pause alerts")
+            .font(.notch(14))
+            .foregroundStyle(Theme.text)
+          Text(
+            until.map { "Paused until \(Format.formatted($0, "HH:mm"))" }
+              ?? "No sound, no notification, and the notch does not open by itself"
+          )
+          .font(.notch(12))
+          .foregroundStyle(Theme.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 8)
+        if until != nil {
+          SettingsButton(title: "Resume") { update { $0.alertsPausedUntil = nil } }
+        } else {
+          SettingsButton(title: "For 1 hour") {
+            update { $0.alertsPausedUntil = Date().addingTimeInterval(3600) }
+          }
+          SettingsButton(title: "Until 08:00") {
+            update { $0.alertsPausedUntil = NotchConfig.morning(after: Date()) }
+          }
+        }
+      }
+      .frame(minHeight: 44)
     }
   }
 

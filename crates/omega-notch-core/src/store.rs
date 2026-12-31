@@ -12,7 +12,7 @@ use crate::config::AppConfig;
 use crate::copilot_auth;
 use crate::forecast::Forecasts;
 use crate::grok_auth;
-use crate::limits::LimitWatch;
+use crate::limits::{LimitChange, LimitWatch};
 use crate::paths;
 use crate::permissions::{self, Answer, Permissions, Waiting};
 use crate::protocol::{
@@ -462,12 +462,17 @@ impl UsageStore {
 
         if let Some(limit) = limit {
             let config = self.config().await;
+            let (limit, back) = match limit {
+                LimitChange::Reached(limit) => (limit, false),
+                LimitChange::Back(limit) => (limit, true),
+            };
             if config.alerts.limits && !config.alerts_muted(&limit.provider) {
-                info!(provider = ?limit.provider, threshold = limit.threshold, "usage limit");
-                let _ = self
-                    .inner
-                    .events
-                    .send(ServerMessage::LimitReached { limit });
+                info!(provider = ?limit.provider, threshold = limit.threshold, back, "usage limit");
+                let _ = self.inner.events.send(if back {
+                    ServerMessage::LimitBack { limit }
+                } else {
+                    ServerMessage::LimitReached { limit }
+                });
             }
         }
     }

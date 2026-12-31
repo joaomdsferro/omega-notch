@@ -216,6 +216,35 @@ public struct NotchConfig: Equatable, Sendable {
     set { setAlert("enabled", newValue) }
   }
 
+  /// When a pause of every alert ends. Past, or nil, means not paused.
+  public var alertsPausedUntil: Date? {
+    get {
+      guard let text = raw["alerts"]?["paused_until"]?.string else { return nil }
+      return ISO8601DateFormatter().date(from: text)
+    }
+    set {
+      var alerts = raw["alerts"] ?? .object([:])
+      alerts["paused_until"] = newValue.map { JSONValue.string(ISO8601DateFormatter().string(from: $0)) } ?? JSONValue.null
+      raw["alerts"] = alerts
+    }
+  }
+
+  public func alertsPaused(at now: Date = Date()) -> Bool {
+    alertsPausedUntil.map { $0 > now } ?? false
+  }
+
+  /// Whether an alert may be announced now.
+  public func announces(at now: Date = Date()) -> Bool {
+    alertsEnabled && !alertsPaused(at: now)
+  }
+
+  /// The next 8 in the morning, for a pause overnight.
+  public static func morning(after now: Date, calendar: Calendar = .current) -> Date {
+    calendar.nextDate(
+      after: now, matching: DateComponents(hour: 8, minute: 0, second: 0), matchingPolicy: .nextTime)
+      ?? now.addingTimeInterval(8 * 3600)
+  }
+
   public var soundEnabled: Bool {
     get { raw["alerts"]?["sound"]?.bool ?? true }
     set { setAlert("sound", newValue) }
@@ -267,13 +296,13 @@ public struct NotchConfig: Equatable, Sendable {
     set { setAlert("open_notch_limits", newValue) }
   }
 
-  /// Whether an alert of this kind (`finished`, `waiting_you`, `limit` or
-  /// `limit_reached`) opens the notch.
+  /// Whether an alert of this kind (`finished`, `waiting_you`, `limit`,
+  /// `limit_reached` or `limit_back`) opens the notch.
   public func opensNotch(for kind: String) -> Bool {
     guard openNotchSplit else { return openNotchOnAlert }
     switch kind {
     case "finished": return openNotchFinished
-    case "limit", "limit_reached": return openNotchLimits
+    case "limit", "limit_reached", "limit_back": return openNotchLimits
     default: return openNotchWaiting
     }
   }

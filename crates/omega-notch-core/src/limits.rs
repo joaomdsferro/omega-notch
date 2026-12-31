@@ -7,6 +7,10 @@
 //! around a threshold announces it once. The first reading of a run sets the
 //! starting point without an alert, so restarting the engine at 85% says
 //! nothing new.
+//!
+//! A limit that ran out is also announced once it is back: when the tightest
+//! window has room again, so the tool can be used. That one does count from
+//! the first reading, so a limit that ran out before a restart is not lost.
 
 use std::collections::HashMap;
 
@@ -19,42 +23,64 @@ pub const THRESHOLDS: [u8; 2] = [80, 100];
 /// announced again.
 const REARM_POINTS: f64 = 10.0;
 
+/// What one reading has to announce.
+#[derive(Debug, PartialEq)]
+pub enum LimitChange {
+    Reached(LimitAlert),
+    /// A limit that had run out has room again.
+    Back(LimitAlert),
+}
+
 #[derive(Default)]
 pub struct LimitWatch {
     announced: HashMap<ProviderId, u8>,
+    /// The window that ran out, by name, until there is room again.
+    spent: HashMap<ProviderId, String>,
 }
 
 impl LimitWatch {
-    /// Follows one reading; returns the alert it crosses into, if any.
+    /// Follows one reading; returns what it has to announce, if anything.
     /// Readings without fresh numbers (stale, failed, signed out) are
     /// skipped and leave the state as it was.
-    pub fn check(&mut self, reading: &UsageReading) -> Option<LimitAlert> {
+    pub fn check(&mut self, reading: &UsageReading) -> Option<LimitChange> {
         if reading.status != ReadingStatus::Ok {
             return None;
         }
         let window = reading.tightest_window()?;
         let pct = window.used_pct;
         let reached = level(pct);
+        let alert = |label: &str, threshold| LimitAlert {
+            provider: reading.provider.clone(),
+            display_name: reading.display_name.clone(),
+            label: label.to_string(),
+            used_pct: pct,
+            threshold,
+            resets_at: window.resets_at,
+        };
+
+        let mut back = None;
+        if pct >= 100.0 {
+            self.spent
+                .insert(reading.provider.clone(), window.label.clone());
+        } else if pct < 100.0 - REARM_POINTS {
+            back = self
+                .spent
+                .remove(&reading.provider)
+                .map(|label| LimitChange::Back(alert(&label, 100)));
+        }
 
         let Some(announced) = self.announced.get_mut(&reading.provider) else {
             self.announced.insert(reading.provider.clone(), reached);
-            return None;
+            return back;
         };
         while *announced > 0 && pct < f64::from(*announced) - REARM_POINTS {
             *announced = below(*announced);
         }
         if reached <= *announced {
-            return None;
+            return back;
         }
         *announced = reached;
-        Some(LimitAlert {
-            provider: reading.provider.clone(),
-            display_name: reading.display_name.clone(),
-            label: window.label.clone(),
-            used_pct: pct,
-            threshold: reached,
-            resets_at: window.resets_at,
-        })
+        Some(LimitChange::Reached(alert(&window.label, reached)))
     }
 }
 
@@ -106,9 +132,65 @@ mod tests {
 
     fn thresholds(watch: &mut LimitWatch, pcts: &[f64]) -> Vec<u8> {
         pcts.iter()
-            .filter_map(|pct| watch.check(&reading(*pct)))
-            .map(|alert| alert.threshold)
+            .filter_map(|pct| match watch.check(&reading(*pct)) {
+                Some(LimitChange::Reached(alert)) => Some(alert.threshold),
+                _ => None,
+            })
             .collect()
+    }
+
+    fn reached(change: Option<LimitChange>) -> LimitAlert {
+        match change {
+            Some(LimitChange::Reached(alert)) => alert,
+            other => panic!("expected a threshold, got {other:?}"),
+        }
+    }
+
+    /// The readings, by position, that announce a limit is back.
+    fn backs(watch: &mut LimitWatch, pcts: &[f64]) -> Vec<usize> {
+        (0..pcts.len())
+            .filter(|i| matches!(watch.check(&reading(pcts[*i])), Some(LimitChange::Back(_))))
+            .collect()
+    }
+
+    #[test]
+    fn a_limit_that_ran_out_says_once_that_it_is_back() {
+        let mut watch = LimitWatch::default();
+        assert_eq!(
+            backs(&mut watch, &[60.0, 100.0, 100.0, 2.0, 5.0, 100.0, 0.0]),
+            vec![3, 6]
+        );
+        // Never ran out, or only just dipped under: nothing to say.
+        assert!(backs(&mut LimitWatch::default(), &[95.0, 0.0]).is_empty());
+        assert_eq!(
+            backs(&mut LimitWatch::default(), &[100.0, 97.0, 100.0, 89.0]),
+            vec![3]
+        );
+    }
+
+    #[test]
+    fn back_names_the_limit_that_ran_out_and_waits_for_every_window() {
+        let two = |session: f64, week: f64| {
+            let mut both = reading(session);
+            both.windows.push(UsageWindow {
+                label: "Weekly limit".into(),
+                used_pct: week,
+                resets_at: None,
+            });
+            both
+        };
+        let mut watch = LimitWatch::default();
+        assert!(watch.check(&two(100.0, 60.0)).is_none());
+        // The session resets, but the week has run out by then.
+        assert!(!matches!(
+            watch.check(&two(0.0, 100.0)),
+            Some(LimitChange::Back(_))
+        ));
+        let Some(LimitChange::Back(alert)) = watch.check(&two(0.0, 1.0)) else {
+            panic!("the week is back");
+        };
+        assert_eq!(alert.label, "Weekly limit");
+        assert_eq!(alert.used_pct, 1.0);
     }
 
     #[test]
@@ -165,7 +247,7 @@ mod tests {
         assert!(watch
             .check(&reading_as(ProviderId::Codex, 90.0, ReadingStatus::Ok))
             .is_none());
-        let alert = watch.check(&reading(95.0)).unwrap();
+        let alert = reached(watch.check(&reading(95.0)));
         assert_eq!(alert.threshold, 80);
         assert_eq!(alert.label, "Current session");
         assert_eq!(alert.used_pct, 95.0);
@@ -211,7 +293,7 @@ mod tests {
             ],
             ..low.clone()
         };
-        let alert = watch.check(&high).unwrap();
+        let alert = reached(watch.check(&high));
         assert_eq!(alert.threshold, 80);
         assert_eq!(alert.label, "Weekly limit");
         assert_eq!(alert.used_pct, 97.0);

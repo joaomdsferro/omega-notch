@@ -360,6 +360,7 @@ public enum ServerMessage: Sendable {
   case sessionWaiting(SessionState)
   /// A usage threshold passed, to be announced (v5).
   case limitReached(LimitAlert)
+  case limitBack(LimitAlert)
   /// Limits set to run out before they reset (v6).
   case forecastsUpdated([LimitForecast])
   /// One of them is near, to be announced (v6).
@@ -480,6 +481,8 @@ extension ServerMessage {
       return .sessionWaiting(try d.decode(SessionBody.self, from: line).session)
     case "limit_reached":
       return .limitReached(try d.decode(LimitBody.self, from: line).limit)
+    case "limit_back":
+      return .limitBack(try d.decode(LimitBody.self, from: line).limit)
     case "forecasts_updated":
       return .forecastsUpdated(try d.decode(ForecastsBody.self, from: line).forecasts)
     case "limit_ahead":

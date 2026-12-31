@@ -29,6 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     client.onLimitReached = { [weak self] limit in
       self?.announce(Format.limitAlert(limit), .waiting)
     }
+    // Good news, so it sounds like a session that finished.
+    client.onLimitBack = { [weak self] limit in
+      self?.announce("\(limit.displayName): \(Format.limitBackBanner(limit))", .finished)
+    }
     client.onLimitAhead = { [weak self] forecast in
       self?.announce("\(forecast.displayName): \(Format.forecastBanner(forecast)), before it resets", .waiting)
     }
@@ -68,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// asked for, a system notification.
   private func announce(_ body: String, _ kind: AlertSound.Kind) {
     let config = client.config
-    guard config.alertsEnabled else { return }
+    guard config.announces() else { return }
     if config.soundEnabled {
       AlertSound.play(kind == .finished ? config.soundFinished : config.soundWaiting, for: kind)
     }
